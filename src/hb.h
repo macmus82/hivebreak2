@@ -39,6 +39,7 @@ extern volatile u8 ready, frames; extern u8 tick, vq_n, vq_h, vq_left, mq_n, pal
 void vq(u8 bank, u16 src, u16 dst, u8 n);          /* dst: bit 0 set = vram bank 1 */
 void mq(u16 at, u8 t, u8 a);
 void frame(void);                                  /* show what was prepared, wait for the next frame */
+void half(void);                                   /* a step that shows nothing: go on at once if nothing waits to be copied */
 void wait(u8 n);
 void copy_far(u8 bank, const void *src, void *dst, u16 n);
 u8 peek_far(u8 bank, u16 src);
@@ -63,6 +64,9 @@ i8 mul6(i8 s, u8 k);                               /* s*k/64 */
 extern u8 pad[2], pad0[2], hit[2], let[2];         /* held, held before, just pressed, just let go; by player */
 extern u8 lead;                                    /* the marine everyone thinks about: the one in play, or player 1 of two */
 extern u8 co, me;                                  /* two consoles; which player this one is */
+extern u8 got_by, sides;                            /* who picked the prize up; sides: 1 = the first player is Mara */
+extern u8 lk_on, lk_clock, lk_why; void pads(void); void link_stop(void); u8 link_try(void);      /* the cable: src/link.c */
+u8 cross(u8 i, u8 own, u8 dmg); void cross_age(void); void cross_new(u8 i);
 
 /* ---------------------------------------------------------------- marines */
 enum { COLE, MARA };
@@ -160,12 +164,12 @@ void bullets_fly(void); void shots_fly(void); void alien_go(void *e); void alien
 extern u8 __at(0xC430) et[16];        /* reach of the aliens that bite now */ void flow_run(void); void aliens_draw(void); void bullets_draw(void); void shots_draw(void);
 /* ---------------------------------------------------------------- giants: each picture is laid into the room's map */
 extern u8 bo_on, bo_f, bo_x, bo_y, bo_sf, bo_sx, bo_sy; extern i16 bo_hp, bo_max; extern u8 boss_bar;
-void boss_start(u8 n) BANKED; void boss_step(void) BANKED; void film_step(void) BANKED; void boss_hit(u8 part, u8 dmg, u8 ang, u8 how) BANKED;
+void boss_start(u8 n) BANKED; void boss_step(void) BANKED; void film_step(void) BANKED; u8 film_busy(void) BANKED; void boss_hit(u8 part, u8 dmg, u8 ang, u8 how) BANKED;
 extern u8 mk_n, mk_x[6], mk_y[6], mk_t[6], bx; void mark(u8 x, u8 y, u8 tm, u8 kd) BANKED; void room_alt(void) BANKED;      /* places where something is about to land */
 extern u8 fi_x, fi_r, fi_h, fi_or, fi_b; extern u16 fi_p;
 void fade_out(void) BANKED; void fade_in(void) BANKED;
 void draw(void) BANKED; void boom_reset(void) BANKED; void hud_init(void) BANKED; void hud_step(void) BANKED; void say(u8 n, u8 t) BANKED;            /* a line in the status bar for t frames: the words live in draw.c, in the bank that prints them */
-enum { Y_NONE, Y_AREA1, Y_AREA2, Y_AREA3, Y_AREA4, Y_AREA5, Y_AREA6, Y_AREA7, Y_AREA8, Y_AREA9, Y_BOSS1, Y_BOSS2, Y_BOSS3, Y_BOSS4, Y_BOSS5, Y_BOSS6, Y_BOSS7, Y_BOSS8, Y_BOSS9, Y_NESTS, Y_HOLD, Y_INSIDE, Y_ELITE, Y_CONTACT, Y_CLEAR, Y_PATCHED, Y_CORES, Y_STRONGER, Y_LOG, Y_PAUSED, Y_NEWGUN, Y_H1, Y_H2, Y_H3, Y_H4, Y_BLACKOUT, Y_WAITING };
+enum { Y_NONE, Y_AREA1, Y_AREA2, Y_AREA3, Y_AREA4, Y_AREA5, Y_AREA6, Y_AREA7, Y_AREA8, Y_AREA9, Y_BOSS1, Y_BOSS2, Y_BOSS3, Y_BOSS4, Y_BOSS5, Y_BOSS6, Y_BOSS7, Y_BOSS8, Y_BOSS9, Y_NESTS, Y_HOLD, Y_INSIDE, Y_ELITE, Y_CONTACT, Y_CLEAR, Y_PATCHED, Y_CORES, Y_STRONGER, Y_LOG, Y_PAUSED, Y_NEWGUN, Y_H1, Y_H2, Y_H3, Y_H4, Y_BLACKOUT, Y_WAITING, Y_HELP0, Y_HELP1 };
 
 void quake(u8 n);
 void cam_snap(void) BANKED;

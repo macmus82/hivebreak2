@@ -15,11 +15,12 @@ void room_light(u8 st) BANKED { if (st == light_now) return; light_now = st; cop
 void room_alt(void) BANKED { room_bank = rooms[ROOM_BOSS10].bank; light_now = 255; }      /* the same ground with the colours of the next giant */
 
 /* ---------------------------------------------------------------- fades: the picture is never changed while it can be seen */
-FN u8 dim(u8 v, u8 k) { return (v*k) >> 3; }
+static u8 __at(0xD6C0) dm[32];                                /* every strength of a colour at this brightness */
 FN void fade(u8 k) {
-  u8 i; u16 c, *p = (u16 *)bgp; static u16 full[64];
+  u8 i, l, h, g; const u8 *q; u8 *p = bgp; static u8 full[128];
   if (k == 255) { memcpy(full, bgp, 128); return; }
-  for (i = 0; i != 64; i++) { c = full[i]; p[i] = dim(c & 31, k) | (u16)dim((c >> 5) & 31, k) << 5 | (u16)dim((c >> 10) & 31, k) << 10; }
+  for (i = 0, l = 0; i != 32; i++) { dm[i] = l >> 3; l += k; }
+  for (i = 64, q = full; i; i--) { l = *q++; h = *q++; g = dm[(u8)(((h & 3) << 3) | (l >> 5))]; *p++ = dm[l & 31] | (u8)(g << 5); *p++ = (u8)(dm[(h >> 2) & 31] << 2) | (g >> 3); }
   pal_new = P_BG | P_OB;
 }
 void fade_out(void) BANKED { u8 k; fade(255); for (k = 7; k != 255; k--) { on = 0; draw(); fade(k); frame(); } }
@@ -120,7 +121,7 @@ FN void items_step(void) {
       if (d < 11) {
         if (q->k == I_MED) { if (m->hp < m->hpmax) m->hp++; else if (pl[j^1].act == A_OUT && pl[j^1].hp < pl[j^1].hpmax) pl[j^1].hp++; sfx(S_PICK); }
         else if (q->k == I_CORE) { cores++; sfx(S_CORE); }
-        else { got = q->k; fx_new(X_RING, q->x, q->y-6, 14, 0); }
+        else { got = q->k; got_by = j; fx_new(X_RING, q->x, q->y-6, 14, 0); }
         hud_new = 1; q->k = 0; break;
       }
     }
@@ -130,7 +131,7 @@ FN void spawns(void) {
   u8 n = 10, c, x, y, d; if (!spawn_n) return; if (spawn_t) { spawn_t--; return; }
   if (en_n > 11) return;
   while (n) {
-    n--; c = rnd(); if (c > 223 || (spawn_q[spawn_n-1] == K_EEL ? (cm[c] & 3) != C_WALK : cm[c])) continue; x = (c << 4)+8; y = (c & 0xF0)+10; d = dist8(x, y, PXH(pl+lead), PYH(pl+lead)); if (d < 60 || d > 150) continue;
+    n--; c = rnd(); if (c > 223 || (spawn_q[spawn_n-1] == K_EEL ? (cm[c] & 3) != C_WALK : cm[c])) continue; x = (c << 4)+8; y = (c & 0xF0)+10; d = dist8(x, y, PXH(pl+lead), PYH(pl+lead)); if (co) { u8 e = dist8(x, y, PXH(pl+1), PYH(pl+1)); if (e < d) d = e; } if (d < 60 || d > 150) continue;
     if (alien_new(spawn_q[spawn_n-1], x, y) == 255) return; spawn_n--; spawn_t = 5; sfx(S_SPAWN); return;
   }
 }

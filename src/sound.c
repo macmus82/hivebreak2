@@ -21,6 +21,21 @@ void tim_isr(void) __naked NONBANKED {
     push hl
     ldh a, (_SVBK_REG + 0)
     push af
+    ld a, (_lk_clock)      ; this console gives the clock for the cable: a byte at every tick, the music at every other
+    or a
+    jr z, 0$
+    ldh a, (_SC_REG + 0)
+    bit 7, a
+    jr nz, 10$
+    ld a, #0x81
+    ldh (_SC_REG + 0), a
+10$:
+    ld hl, #_lk_half
+    ld a, (hl)
+    xor a, #1
+    ld (hl), a
+    jp nz, 9$
+0$:
     ld a, #1
     ldh (_SVBK_REG + 0), a
     ld d, #0
@@ -142,7 +157,10 @@ void tim_isr(void) __naked NONBANKED {
     reti
   __endasm;
 }
+void sio_isr(void) __naked NONBANKED;
+/* both here: the linker shifts vectors that come from different files */
 ISR_VECTOR(VECTOR_TIMER, tim_isr)
+ISR_VECTOR(VECTOR_SERIAL, sio_isr)
 
 void sfx(u8 n) NONBANKED { u8 w = sq_w+1; if (w == NQ) w = 0; if (w == sq_r || !sfx_on) return; sq_[sq_w] = n; sq_w = w; }
 void snd_init(void) NONBANKED { NR52_REG = 0x80; NR51_REG = 0xFF; NR50_REG = 0x77; NR10_REG = 8; NR12_REG = NR22_REG = NR42_REG = 0; NR14_REG = NR24_REG = NR44_REG = 0x80; NR30_REG = 0; NR32_REG = 0x20; NR33_REG = 0; }

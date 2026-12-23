@@ -20,6 +20,7 @@ FN void parts(void) {
   u8 i, w; u8 *p = head+1; alien *e = en;
   for (i = 0; i != 6; i++, p += 3, e++) if (e->kind == K_GIANT) { w = bo_sm ? (G->w << 3)-p[0] : p[0]; ex[i] = (bo_sx << 3)+w; ey[i] = (bo_sy << 3)+p[1]; w = b_air ? 0 : p[2]; er[i] = w; e->x = (u16)ex[i] << 8; e->y = (u16)ey[i] << 8; et[i] = i == G->bite ? 0 : w > 4 ? w-2 : 0; }
 }
+u8 film_busy(void) BANKED { return MOVING ? 1 : 0; }
 void film_step(void) BANKED {
   u8 c;
   if (!fs) {

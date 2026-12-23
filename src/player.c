@@ -2,7 +2,7 @@
 #include "hb.h"
 #include "snd.h"
 /* The two marines: running, aiming, dodging, tagging, and what each of the twelve weapons does. */
-marine pl[2]; u8 cur, lead, combo, combo_t; helper hp_[2];
+marine pl[2]; u8 cur, lead, combo, combo_t, got_by, sides; helper hp_[2];
 static marine M; static u8 mi, k, h, l, d8, x, y, cx, cy;       /* the marine being moved; pads; feet; middle */
 static const u8 dpad[16] = { 255,6,2,255, 4,5,3,255, 0,7,1,255, 255,255,255,255 };
 static const i16 runx[2][8] = { { 0,-226,-320,-226,0,226,320,226 }, { 0,-272,-384,-272,0,272,384,272 } };
@@ -50,10 +50,11 @@ FN bullet *shoot_b(u8 kind, u8 bx, u8 by, u8 ang, u8 v, u8 t, u8 dmg) {
 
 /* ---------------------------------------------------------------- targets */
 FN u8 pick(u8 skip) {
-  u8 i, b = 255, d, r = 255; alien *e = en;
+  u8 i, b = 255, d, r = 255, vx, vy; alien *e = en;
+  if (co) { vx = cx < 80 ? 0 : cx > 176 ? 96 : cx-80; vy = cy < 62 ? 0 : cy > 158 ? 96 : cy-62; } else { vx = camx; vy = camy; }      /* what this marine's player can see: both consoles have to agree */
   for (i = 0; i != NE; i++, e++) {
     if (!er[i] || (e->flags & (F_GHOST | F_HID))) continue;
-    if ((u8)(ex[i]-camx) > 164 || (u8)(ey[i]-camy) > 132) continue;
+    if ((u8)(ex[i]-vx) > 164 || (u8)(ey[i]-vy) > 132) continue;
     d = dist8(cx, cy, ex[i], ey[i]); if (e->tag) d = d > 155 ? 254 : d+100; if (i == skip) d = d > 130 ? 254 : d+124;
     if (d < b && see(cx, cy+7, ex[i], ey[i]+4)) { b = d; r = i; }
   }
@@ -62,12 +63,13 @@ FN u8 pick(u8 skip) {
 FN void turn(u8 want, u8 sp) { u8 d = (want-M.gun) & 63; if (!d) return; if (d < 32) M.gun = (M.gun+(d < sp ? d : sp)) & 63; else { d = 64-d; M.gun = (M.gun-(d < sp ? d : sp)) & 63; } }
 
 /* ---------------------------------------------------------------- lightning and rails: everything on a line */
+static u8 wire;                                         /* it is the line between the two marines */
 FN u8 line(u8 x0, u8 y0, u8 x1, u8 y1, u8 dmg, u8 how, u8 look) {
   u8 n = dist8(x0, y0, x1, y1), i, c, a = ang_to(x0, y0, x1, y1), hitn = 0, j = 0; i16 X = (i16)x0 << 5, Y = (i16)y0 << 5, dx = ((i16)x1-x0) << 3, dy = ((i16)y1-y0) << 3; u16 seen = 0;
   if (n > 128) { n = 32; dx >>= 3; dy >>= 3; } else if (n > 64) { n = 16; dx >>= 2; dy >>= 2; } else if (n > 32) { n = 8; dx >>= 1; dy >>= 1; } else n = 4;
   while (n--) {
     X += dx; Y += dy; x0 = X >> 5; y0 = Y >> 5;
-    i = scan(x0, y0); if (i != 255 && !(seen & (1 << i))) { seen |= 1 << i; alien_hit(i, dmg, a, how); hitn++; }
+    i = scan(x0, y0); if (i != 255 && !(seen & (1 << i))) { seen |= 1 << i; alien_hit(i, wire ? dmg : cross(i, mi, dmg), a, how); hitn++; }
     c = (y0+6) & 0xF0 | x0 >> 4; if ((cm[c] & C_PROP) && dmg > 2) prop_hit(c, dmg);
     if (look && (j++ & 1)) fx_new(X_ZAP, x0, y0, look, a);
   }
@@ -126,7 +128,7 @@ void marine_hurt(u8 i, u8 dmg, u8 from) BANKED {
   marine *q = pl+i;
   if (q->inv || q->act == A_DASH || q->act == A_TAG || q->act >= A_DOWN) return;
   q->hp = q->hp > dmg ? q->hp-dmg : 0; q->inv = 70; q->px = SX(from) >> 4; q->py = SY(from) >> 4; q->streak = 0; combo = 0; quake(5); flash(6, 5); sfx(S_HURT); stop_t = 4; fx_new(X_GORE, PXH(q), PYH(q)-9, 10, 3); hud_new = 1;
-  if (!q->hp) { q->act = A_DOWN; q->t = 0; q->steer = q->trig = 0; sfx(S_DOWN); }
+  if (!q->hp) { if (co && i != cur) say(Y_HELP0+i, 250); q->act = A_DOWN; q->t = q->step = 0; q->steer = q->trig = 0; sfx(S_DOWN); }
 }
 
 /* ---------------------------------------------------------------- one marine, one step */
@@ -186,6 +188,12 @@ FN void marine_step(void) {
   k = pad[M.in]; h = hit[M.in]; l = let[M.in]; x = PXM; y = PYM; cx = x; cy = y-9;
   if (M.inv) M.inv--; if (M.scd && !(tick & 3)) M.scd--; if (M.dcd) M.dcd--; if (M.kick) M.kick--;
   if (M.act == A_OUT) return;
+  if (M.act == A_DOWN && co) {                                                      /* the partner can lift the fallen one: stay close for a second and a half */
+    marine *o = pl+(mi^1); if (M.t < 90) M.t++;
+    if (o->act < A_DOWN && M.t > 30 && dist8(x, y, PXH(o), PYH(o)) < 20) { if (!(++M.step & 15)) { fx_new(X_RING, x, y-4, 14, 0); sfx(S_TYPE); } if (M.step == 90) { M.hp = 2; hud_new = 1; enter(); M.wpn = pl[mi].wpn; sfx(S_VITALS); } }
+    else if (M.step) M.step--;
+    return;
+  }
   if (M.act == A_DOWN) { if (M.t < 90) M.t++; if (!co && M.t == 50 && pl[mi^1].hp) { marine *o = pl+(mi^1); o->x = M.x; o->y = M.y; o->gun = M.gun; o->in = M.in; M.act = A_OUT; store(); load(mi^1); cur = mi; enter(); sfx(S_TAG); } return; }
   d8 = dpad[k & 15];
   if (M.px | M.py) { move((i16)M.px << 7, (i16)M.py << 7); M.px -= M.px >> 2; M.py -= M.py >> 2; if (M.px > 0 && M.px < 4) M.px--; if (M.py > 0 && M.py < 4) M.py--; }
@@ -248,4 +256,7 @@ void marines_step(void) BANKED {
     if (cur == was && o->act == A_OUT && o->hp && o->hp < o->hpmax && ++o->t == 0 && ++o->step > 4) { o->step = 0; o->hp++; hud_new = 1; }      /* the one who rests heals slowly */
   }
   lead = co ? 0 : cur; helpers();
+  if (co) {                                                     /* the live wire: not too near and not too far from each other */
+    cross_age(); if (!(tick & 7) && pl[0].act < A_DOWN && pl[1].act < A_DOWN) { u8 ax = PXH(pl), ay = PYH(pl)-7, bx = PXH(pl+1), by = PYH(pl+1)-7, d = dist8(ax, ay, bx, by); if (d > 28 && d < 84 && see(ax, ay+7, bx, by+7)) { wire = 1; line(ax, ay, bx, by, 3, H_ZAP | H_ALL, 5); wire = 0; } }
+  }
 }

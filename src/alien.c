@@ -45,7 +45,7 @@ u8 alien_new(u8 kind, u8 ax, u8 ay) BANKED {
   if (i == NE) return 255;
   c = cell_get(z_n[q->sz]); if (c == 255) return 255;
   memset(a, 0, sizeof(alien)); a->kind = kind; a->x = (u16)ax << 8; a->y = (u16)ay << 8; a->hp = q->hp; if (hard) a->hp += a->hp >> 2; if (co) a->hp += a->hp >> 1;
-  a->cell = c; a->sz = q->sz; a->pal = apal[0] == q->pal ? 5 : apal[1] == q->pal ? 6 : apal[2] == q->pal ? 7 : kind == K_EEL || kind == K_WASP ? 7 : 5+(kind & 1); ward[i] = det[i] = 0; a->r = q->r; a->flags = q->flags; a->shown = 255; a->tile = c << 1; a->st = 250; a->t = 26; a->b = rnd(); er[i] = et[i] = 0; en_n++;
+  a->cell = c; a->sz = q->sz; a->pal = apal[0] == q->pal ? 5 : apal[1] == q->pal ? 6 : apal[2] == q->pal ? 7 : kind == K_EEL || kind == K_WASP ? 7 : 5+(kind & 1); ward[i] = det[i] = 0; cross_new(i); a->r = q->r; a->flags = q->flags; a->shown = 255; a->tile = c << 1; a->st = 250; a->t = 26; a->b = rnd(); er[i] = et[i] = 0; en_n++;
   return i;
 }
 FN void gone(u8 i) { alien *a = en+i; cell_free(a->cell, z_n[a->sz]); a->kind = 0; er[i] = et[i] = 0; en_n--; }

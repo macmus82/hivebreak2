@@ -61,7 +61,7 @@ void bullets_step(void) BANKED {
     if (b->k == B_ROCKET) { b->k = 0; blast(bx, by, 16, b->dmg, 0); continue; }
     how = b->k == B_FLAME ? H_FIRE : b->k == B_FROST ? H_COLD : b->k == B_SAW ? H_ALL : b->k == B_PELLET ? H_PUSH : 0;
     if (b->hits && b->k <= B_PELLET) how |= H_HAND;
-    alien_hit(j, b->dmg, b->k == B_SAW ? ang_to(bx, by, ex[j], ey[j]) : b->a, how);
+    alien_hit(j, cross(j, b->own, b->dmg), b->k == B_SAW ? ang_to(bx, by, ex[j], ey[j]) : b->a, how);
     b->last = j; if (b->hits) { if (b->k != B_SAW) b->hits--; } else b->k = 0;
   }
 }

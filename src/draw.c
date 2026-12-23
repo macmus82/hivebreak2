@@ -6,14 +6,15 @@ effect fx[NF]; item it[NP];
 u8 mlist[2][24]; u16 mshown[2];
 FN void marine_show(u8 i) {
   marine *m = pl+i; u8 sx = PXH(m)-shx, sy = PYH(m)-shy, a = ((m->gun+2) >> 2) & 15; u16 f, src; u8 b;
-  if (m->act >= A_DOWN) return;
-  f = m->walk || m->act == A_DASH ? 16+(((u16)m->run*6+(m->step >> 4)) << 4)+a : a;
+  if (m->act == A_OUT) return;
+  if (m->act == A_DOWN) f = m->t > 23 ? 787 : 784+(m->t >> 3);
+  else f = m->walk || m->act == A_DASH ? 16+(((u16)m->run*6+(m->step >> 4)) << 4)+a : a;
   if (f != mshown[i] && vq_left > 17) {
     b = (i ? B_MAR_MARA : B_MAR_COLE)+(u8)(f >> 6); src = 0x4000+((f & 63) << 8);
     copy_far(b, (u8 *)src, mlist[i], 24); vq(b, src+32, i ? 0x8100 : 0x8000, mlist[i][0] << 1); mshown[i] = f;
   }
   if (m->act == A_TAG && m->t < 12) sy -= (12-m->t) << 3;
-  if ((m->inv & 2) && m->act != A_TAG) { if (m->act != A_DASH || i == MARA) return; }
+  if ((m->inv & 2) && m->act < A_TAG) { if (m->act != A_DASH || i == MARA) return; }
   if (m->kick) { sx -= SX(m->gun) >> 5; sy -= SY(m->gun) >> 5; }
   fd_p = mlist[i]; fd_t = i ? 16 : 0; fd_a = 0; fig_draw(sy, sx);
 }
@@ -37,15 +38,15 @@ FN void fx_show(void) {                                   /* big blasts: their p
   for (i = 0; i != NF; i++, f++) {
     if (f->k != X_BOOM) continue;
     x = f->x-shx+4; y = f->y-shy+8; c = f->t >> 2;
-    if (c == 8) { if (f->a > 1) { cell_free(boom_c[f->a-2], 8); boom_c[f->a-2] = 255; } f->k = 0; big_n--; continue; }
-    if (!f->t) { f->a = boom_c[0] == 255 ? 2 : boom_c[1] == 255 ? 3 : 1; if (f->a > 1) { boom_c[f->a-2] = cell_get(8); if (boom_c[f->a-2] == 255) f->a = 1; } }
+    if (c == 8) { if (f->a > 1) boom_c[f->a-2] = 255; f->k = 0; big_n--; continue; }
+    if (!f->t) { f->a = boom_c[0] == 255 ? 2 : boom_c[1] == 255 ? 3 : 1; if (f->a > 1) boom_c[f->a-2] = 32+(f->a << 3); }
     if (f->a == 1) { if (f->t < 14) pair(y, x-4, f->t < 7 ? T_FLAME2 : T_FLAME3, 3); f->t++; continue; }
     if (!(f->t & 3)) { if (vq_left < 19) continue; vq(ART(BOOM)+((u16)c << 8), 0x8001+((u16)boom_c[f->a-2] << 5), 16); }
     f->t++; if (x > 188 || y > 176) continue;
     c = boom_c[f->a-2] << 1; x -= 12; y -= 8; for (r = 0; r != 2; r++) { for (k = 0; k != 4; k++) { spr(y, x, c, 11); x += 8; c += 2; } x -= 32; y += 16; }
   }
 }
-void boom_reset(void) BANKED { u8 i; for (i = 0; i != 2; i++) if (boom_c[i] != 255) { cell_free(boom_c[i], 8); boom_c[i] = 255; } }
+void boom_reset(void) BANKED { boom_c[0] = boom_c[1] = 255; }
 static const u8 it_t[9] = { 0, T_MED, T_CORE, T_CRATE, T_LOG, T_HEART, T_MED, T_CORE, T_SKULL }, it_a[9] = { 0, 3, 4, 3, 4, 3, 3, 4, 3 };
 FN void items_show(void) { u8 i, x, y; item *q = it; for (i = 0; i != NP; i++, q++) if (q->k && (q->t > 40 || q->k > I_CORE || (q->a & 4))) { x = q->x-shx+4; y = q->y-shy+4-((q->a >> 4) & 1); if (x > 172 || y > 160) continue; if (q->k == I_CRATE) twin(y, x-4, T_CRATE, 3); else { spr(y, x, it_t[q->k], it_a[q->k]); if (q->k >= I_HEART && (q->a & 8)) { spr(y-7, x-8, T_FLAKE, 3); spr(y+3, x+9, T_FLAKE, 3); } } } }
 FN void helpers_show(void) { u8 i; helper *q = hp_; for (i = 0; i != 2; i++, q++) if (q->on) twin(q->y-shy+2, q->x-shx, q->on == 1 ? T_SHIELD : T_SENTRY, q->on == 1 ? 0 : 1); }
@@ -88,10 +89,16 @@ FN void camera(void) {
   if (shake) { shake--; shx += (vrnd() & 3)-1; shy += (vrnd() & 3)-1; if (shx > 200) shx = 0; if (shx > 96) shx = 96; if (shy > 200) shy = 0; if (shy > 96) shy = 96; }
   scx = shx; scy = shy;
 }
-void cam_snap(void) BANKED { u8 x = PXH(pl+lead), y = PYH(pl+lead); camx = x < 80 ? 0 : x > 176 ? 96 : x-80; camy = y < 70 ? 0 : y > 166 ? 96 : y-70; }
+void cam_snap(void) BANKED { u8 x = PXH(pl+cur), y = PYH(pl+cur); camx = x < 80 ? 0 : x > 176 ? 96 : x-80; camy = y < 70 ? 0 : y > 166 ? 96 : y-70; }
+/* two players: an arrow at the edge points to the partner who is out of sight */
+FN void mate_show(void) {
+  marine *m = pl+(cur^1); i16 x = (i16)PXH(m)-shx+4, y = (i16)PYH(m)-shy-2; u8 o = 0; if (m->act == A_OUT || (tick & 8)) return;
+  if (x < 0) { x = 5; o = 1; } else if (x > 160) { x = 154; o = 1; } if (y < 4) { y = 16; o = 1; } else if (y > 140) { y = 124; o = 1; }
+  if (o) spr(y, x, T_BALL, m->act == A_DOWN ? 3 : 4);
+}
 void draw(void) BANKED {
   camera(); on = 0; rot = (rot+5) & 15;
-  marine_show(cur); if (co) marine_show(cur^1);
+  marine_show(cur); if (co) { marine_show(cur^1); mate_show(); }
   if (!(tick & 1)) target_show();
   shot_t = tick & 4 ? T_ACID0 : T_ACID1; fire_t = tick & 8 ? T_FLAME0 : T_FLAME1; shots_draw();
   aliens_draw(); bullets_show(); bullets_draw(); if (it_n) items_show(); if (gate_open) signs_show(); if (sp_r) ring_show(); if (mk_n) marks_show(); helpers_show(); fx_draw(); if (big_n) fx_show();
@@ -113,7 +120,7 @@ void hud_init(void) BANKED {
   if (vq_left < 60) frame(); vq(ART(HUD), 0x8C81, 50); frame(); vq(ART(HUD)+50*16, 0x8FA1, 6); vq(ART(HUDAT), 0x9C01, 4); frame();
   hud_go = 1; frame(); wy = 128; msg_t = 0; last_h = last_c = 255; hud_new = 1; face_now = 255;
 }
-static const char words[][12] = { "", "CRASH SITE", "DOCKS", "NIGHT LINE", "QUARANTINE", "GLASSHOUSE", "FOUNDRY", "HALDEN HQ", "THE CABLE", "THE CRADLE", "HARROWER", "UNDERTOW", "CHASER", "MATRON", "BLOOM", "SMELTER", "HALE", "CLIMBER", "CALLER", "KILL NESTS", "HOLD OUT", "STAY INSIDE", "BIG WAVE", "CONTACT", "ALL CLEAR", "PATCHED UP", "HIVE CORES", "STRONGER", "EVIDENCE", "PAUSED", "NEW WEAPON", "HOLD B FIRE", "HOLD A AIM", "TAP A DODGE", "SELECT SWAP", "BLACKOUT", "LINK LOST" };
+static const char words[][12] = { "", "CRASH SITE", "DOCKS", "NIGHT LINE", "QUARANTINE", "GLASSHOUSE", "FOUNDRY", "HALDEN HQ", "THE CABLE", "THE CRADLE", "HARROWER", "UNDERTOW", "CHASER", "MATRON", "BLOOM", "SMELTER", "HALE", "CLIMBER", "CALLER", "KILL NESTS", "HOLD OUT", "STAY INSIDE", "BIG WAVE", "CONTACT", "ALL CLEAR", "PATCHED UP", "HIVE CORES", "STRONGER", "EVIDENCE", "PAUSED", "NEW WEAPON", "HOLD B FIRE", "HOLD A AIM", "TAP A DODGE", "SELECT SWAP", "BLACKOUT", "LINK LOST", "HELP COLE", "HELP MARA" };
 void say(u8 n, u8 t) BANKED { u8 i; const char *s = words[n]; for (i = 0; i != 12; i++) msg[i] = *s ? glyph(*s++) : HT; msg_t = t; hud_new = 1; }
 FN void num(u8 *p, u8 n) { u8 t = 0; while (n > 9) { n -= 10; t++; } if (t) *p++ = glyph('0')+t; *p = glyph('0')+n; }
 /* worked out over two tick, the top row and then the bottom row */

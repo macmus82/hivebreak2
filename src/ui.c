@@ -3,6 +3,8 @@
 #include "snd.h"
 #include "ui.h"
 #include "texts.h"
+#undef FN
+#define FN static
 /* Title, story, armoury, the ends, and the cartridge's memory. Every screen is put together in the dark or in work RAM
    and arrives in one piece. */
 u8 __at(0xD100) tm_[576]; u8 __at(0xD340) ta_[576];          /* the words of the screen: letters and their colours, 18 rows of 32 */
@@ -39,7 +41,8 @@ FN void picture(u8 n) {
   letters_in();
 }
 FN void plain(void) { begin_(); memset(want, 0, 128); memcpy(want+24, txt_pal, 8); memcpy(want+28, txt_pal, 8); memcpy(want+32, obj_pal, 40); clear(0, 18); show(); now_(); show(); now_(); show(); now_(); letters_in(); }
-#define KEYS (hit[0] | (co ? hit[1] : 0))
+#define KEYS (hit[0] | hit[1])                              /* with two consoles both players can press */
+#define HELD (pad[0] | pad[1])
 #define OKAY (J_A | J_START)
 
 /* ---------------------------------------------------------------- words that are typed */
@@ -47,7 +50,7 @@ FN u8 page(const char *s, u8 y) {                            /* 1: skip everythi
   u8 x = 0, x0 = y, n = 0, q; clear(y, 5); tick_();
   while (*s) {
     if (*s == '\n') { y++; x = 0; } else { put(x++, y, *s, TXT); if (*s != ' ' && !(n++ & 1)) sfx(S_TYPE); }
-    q = s[0]; s++; tick_(); if (!(pad[0] & (J_A | J_B))) tick_(); if (q == '.' || q == ':') { for (q = 0; q != 8 && !(pad[0] & (J_A | J_B)); q++) tick_(); } if (hit[0] & J_START) return 1;
+    q = s[0]; s++; tick_(); if (!(HELD & (J_A | J_B))) tick_(); if (q == '.' || q == ':') { for (q = 0; q != 8 && !(HELD & (J_A | J_B)); q++) tick_(); } if (KEYS & J_START) return 1;
   }
   for (n = 0; ; n++) { put(19, x0+4, n & 16 ? ' ' : 127, TXT); tick_(); if (KEYS & J_START) return 1; if (KEYS & J_A) break; }
   sfx(S_OK); return 0;
@@ -60,7 +63,7 @@ void ui_story(u8 a, u8 b) BANKED { u8 i; for (; a <= b; a++) { picture(a+1); lit
 save_t __at(0xD600) sv; rec_t __at(0xD680) rec; u8 opt;
 #define SLOT(i) ((u8 *)(0xA000+((u16)(i) << 8)))
 FN u16 sum(const u8 *p, u8 n) { u8 a = 0x5A, b = 0xC3; while (n) { a += *p++; b += a; b = b << 1 | b >> 7; n--; } return a | (u16)b << 8; }
-static u8 seq_[2], at_[2];
+static u8 seq_[3], at_[3], alone;                           /* alone: the cable went, this game is nobody's to save */
 FN u8 get_(u8 s, void *to, u8 n) {                           /* n: size with counter and sum at the end */
   u8 i, g, r = 255; ENABLE_RAM; SWITCH_RAM(0);
   for (i = 0; i != 2; i++) { u8 *p = SLOT(s+i); if (p[0] != 0x42 || (p[n-2] | (u16)p[n-1] << 8) != sum(p, n-2)) continue; g = p[1]; if (r == 255 || (i8)(g-seq_[s >> 1]) > 0) { r = i; seq_[s >> 1] = g; } }
@@ -70,10 +73,11 @@ FN void set_(u8 s, void *from, u8 n) {
   u8 *f = from, *p, i; u16 c; f[0] = 0x42; f[1] = ++seq_[s >> 1]; c = sum(f, n-2); f[n-2] = (u8)c; f[n-1] = c >> 8; at_[s >> 1] ^= 1; p = SLOT(s+at_[s >> 1]);
   ENABLE_RAM; SWITCH_RAM(0); p[0] = 0; for (i = 1; i != n; i++) p[i] = f[i]; p[0] = 0x42; DISABLE_RAM;
 }
-void save_game(void) BANKED { if (!co) set_(0, &sv, sizeof sv); }
+void save_game(void) BANKED { if (lk_why) alone = 1; if (!alone) set_(co ? 4 : 0, &sv, sizeof sv); }      /* games for two have their own place */
 void save_rec(void) BANKED { set_(2, &rec, sizeof rec); }
+void ui_home(void) BANKED { alone = lk_why = 0; if (!get_(0, &sv, sizeof sv)) memset(&sv, 0, sizeof sv); }                 /* the game for one is the one to go on with */
 void ui_boot(void) BANKED {
-  black = 1; at_[0] = at_[1] = 1; if (!get_(0, &sv, sizeof sv)) { memset(&sv, 0, sizeof sv); seq_[0] = 0; } if (!get_(2, &rec, sizeof rec)) { memset(&rec, 0, sizeof rec); rec.opt = O_SHAKE | O_FLASH | O_MUSIC; seq_[1] = 0; } opt = rec.opt; mus_on = opt & O_MUSIC ? 1 : 0;
+  black = 1; at_[0] = at_[1] = at_[2] = 1; seq_[0] = seq_[1] = seq_[2] = 0; ui_home(); if (!get_(2, &rec, sizeof rec)) { memset(&rec, 0, sizeof rec); rec.opt = O_SHAKE | O_FLASH | O_MUSIC; seq_[1] = 0; } opt = rec.opt; mus_on = opt & O_MUSIC ? 1 : 0;
   vq(ART(FX), 0x8200, 32); now_(); vq(ART(FX)+512, 0x8400, 64); now_();
 }
 
@@ -83,11 +87,12 @@ FN void under(const char *s, u8 y) { clear(y, 1); print((20-len(s)) >> 1, y, s, 
 static const char *const mode_n[8] = { "CONTINUE", "NEW GAME", "LAST STAND", "BOSS RUSH", "LINK CABLE", "OPTIONS", "EASY", "HARD" };
 static const char *const mode_t[8] = { "", "Port Meridian awaits", "How long can you?", "Ten giants, timed", "Two consoles", "", "Die: the room again", "Die: the area again" };
 FN u8 pick_(const u8 *l, u8 n, u8 i) {                       /* 255: back */
+  u8 was = co;
   while (1) {
     choice(mode_n[l[i]], 16); if (l[i] == M_CONT) { clear(17, 1); print(3, 17, "Area", TXT); put(8, 17, '0'+sv.area, TXT); print(10, 17, sv.diff ? "Hard" : "Easy", TXT); } else under(mode_t[l[i]], 17);
-    do { tick_(); vrs += 77; rs += 3; } while (!hit[0]);
-    if (hit[0] & J_LEFT) { i = i ? i-1 : n-1; sfx(S_MOVE); } if (hit[0] & J_RIGHT) { i = i+1 == n ? 0 : i+1; sfx(S_MOVE); }
-    if (hit[0] & OKAY) { sfx(S_OK); return i; } if (hit[0] & J_B) { sfx(S_BACK); return 255; }
+    do { tick_(); vrs += 77; rs += 3; } while (!KEYS && was == co); if (was != co) return 255;
+    if (KEYS & J_LEFT) { i = i ? i-1 : n-1; sfx(S_MOVE); } else if (KEYS & J_RIGHT) { i = i+1 == n ? 0 : i+1; sfx(S_MOVE); }
+    if (KEYS & OKAY) { sfx(S_OK); return i; } if (KEYS & J_B) { sfx(S_BACK); return 255; }
   }
 }
 FN void options(void) {
@@ -114,6 +119,22 @@ u8 ui_title(void) BANKED {
   }
 }
 
+/* two consoles: wait for the other one, then both see the same menu and either player can choose. Which game, or 255 */
+u8 ui_link(void) BANKED {
+  u8 l[4], n, i, r, t = 0; static const u8 dl[2] = { M_EASY, M_HARD };
+  picture(0); lk_why = 0; if (!get_(4, &sv, sizeof sv)) memset(&sv, 0, sizeof sv); clear(16, 2); bold(3, 16, "LOOKING FOR", TXT); bold(15, 16, "P2", TXT); under("B: back", 17); lit_(); SC_REG = 0x80;
+  while (1) { tick_(); if (hit[0] & J_B) { SC_REG = 0; sfx(S_BACK); dark_(); return 255; } if (!(++t & 15)) { put(18, 16, t & 16 ? '.' : ' ', TXT); } if (!(t & 1) && link_try()) break; }
+  sfx(S_TAG); for (i = 0; i != 18; i++) dirty_[i] = 0; clear(16, 2); choice("LINKED", 16); under(me ? "You are player 2" : "You are player 1", 17); for (i = 0; i != 70; i++) tick_(); i = 0;
+  while (co) {
+    n = 0; if (sv.area) l[n++] = M_CONT; l[n++] = M_NEW; l[n++] = M_STAND; l[n++] = M_RUSH; if (i >= n) i = 0;
+    r = pick_(l, n, i); if (!co) break; if (r == 255) { link_stop(); dark_(); return 255; } i = r; r = l[r];
+    if (r == M_CONT) diff = sv.diff; else { u8 q = pick_(dl, 2, 0); if (q == 255) continue; diff = q; }
+    sides = 0;
+    while (co) { choice(me ^ sides ? "YOU ARE MARA" : "YOU ARE COLE", 16); under("left/right: swap", 17); do tick_(); while (co && !KEYS); if (KEYS & (J_LEFT | J_RIGHT)) { sides ^= 1; sfx(S_MOVE); } if (KEYS & J_B) { sfx(S_BACK); break; } if (KEYS & OKAY) { sfx(S_OK); song(0); dark_(); return co ? r : 255; } }
+  }
+  clear(16, 2); choice("LINK LOST", 16); sfx(S_NO); for (i = 0; i != 120; i++) tick_(); dark_(); return 255;
+}
+
 /* ---------------------------------------------------------------- the armoury: which weapon each marine takes, and marks for the cores */
 static u8 sel;
 static const u8 mk_cost[3] = { 15, 30, 0 };
@@ -135,6 +156,21 @@ void ui_armoury(u8 log) BANKED {
   bold(0, 0, "ARMOURY", TXT); bank_(); for (i = 0; i != 20; i++) { put(i, 1, '_', TXT); put(i, 13, '_', TXT); }
   small_(12, 0, 2, 5, 5, 0, 0x8800); now_(); small_(13, 0, 8, 5, 5, 1, 0x8990); now_();
   sel = 0; gun_(0); now_(); gun_(1); now_(); hold_(); tick_(); tick_(); lit_();
+  if (co) {                                                    /* each player looks after one marine; when both are ready, out they go */
+    u8 rd = 0, p; sel = 2; hold_(); for (i = 0; i != 2; i++) { put(6, i ? 11 : 5, '{', TXT); put(7+len(arm_n[pl[i].wpn]), i ? 11 : 5, '}', TXT); } clear(17, 1); bold(3, 17, "START: READY", TXT);
+    while (co && rd != 3) {
+      tick_();
+      for (i = 0; i != 2; i++) {
+        p = pl[i].in; w = pl[i].wpn; if (!hit[p]) continue;
+        if (hit[p] & (J_START | J_B)) { rd ^= 1 << i; sfx(S_OK); bold(18, i ? 11 : 5, rd & (1 << i) ? "OK" : "  ", TXT); continue; } if (rd & (1 << i)) continue;
+        if (hit[p] & (J_LEFT | J_RIGHT)) { do { if (hit[p] & J_RIGHT) w = w == 11 ? 0 : w+1; else w = w ? w-1 : 11; } while (!(owned & (1 << w))); pl[i].wpn = w; sfx(S_MOVE); }
+        else if (hit[p] & J_A) { if (marks[w] < 2 && cores >= mk_cost[marks[w]]) { cores -= mk_cost[marks[w]]; marks[w]++; sfx(S_WEAPON); bank_(); } else sfx(S_NO); }
+        frame(); gun_(0); now_(); gun_(1); now_(); for (p = 0; p != 2; p++) { put(6, p ? 11 : 5, '{', TXT); put(7+len(arm_n[pl[p].wpn]), p ? 11 : 5, '}', TXT); if (rd & (1 << p)) bold(18, p ? 11 : 5, "OK", TXT); }
+        clear(14, 3); print(0, 14, arm_t[w], TXT); light(8);
+      }
+    }
+    if (co) goto out; sel = 0; hold_();
+  }
   while (1) {
     tick_(); if (!hit[0]) continue;
     if (hit[0] & J_START) break;
@@ -144,13 +180,14 @@ void ui_armoury(u8 log) BANKED {
     if (hit[0] & (J_LEFT | J_RIGHT)) { do { if (hit[0] & J_RIGHT) w = w == 11 ? 0 : w+1; else w = w ? w-1 : 11; } while (!(owned & (1 << w))); pl[sel].wpn = w; sfx(S_MOVE); show(); now_(); gun_(sel); hold_(); light(8); }
     if (hit[0] & J_A) { if (marks[w] < 2 && cores >= mk_cost[marks[w]]) { cores -= mk_cost[marks[w]]; marks[w]++; sfx(S_WEAPON); bank_(); gun_(0); now_(); gun_(1); hold_(); } else sfx(S_NO); }
   }
+out:
   for (i = 0; i != 2; i++) pl[i].mk = marks[pl[i].wpn]; sfx(S_GO); dark_(); song(0);
 }
 
 /* ---------------------------------------------------------------- when it is over */
 u8 ui_over(void) BANKED {                                     /* 1: again */
   u8 i = 0; picture(PIC_OVER); song(M_OVER); clear(12, 6); bold(5, 13, "BOTH DOWN", TXT); choice("TRY AGAIN", 15); under(diff ? "the area from start" : "in the same room", 16); lit_();
-  while (1) { tick_(); if (hit[0] & (J_LEFT | J_RIGHT)) { i ^= 1; sfx(S_MOVE); choice(i ? "GIVE UP" : "TRY AGAIN", 15); under(i ? "the game is saved" : diff ? "the area from start" : "in the same room", 16); } if (hit[0] & OKAY) break; }
+  while (1) { tick_(); if (KEYS & (J_LEFT | J_RIGHT)) { i ^= 1; sfx(S_MOVE); choice(i ? "GIVE UP" : "TRY AGAIN", 15); under(i ? "the game is saved" : diff ? "the area from start" : "in the same room", 16); } if (KEYS & OKAY) break; }
   sfx(S_OK); dark_(); song(0); return !i;
 }
 /* what it came to: mode 0 campaign, 1 last stand, 2 boss rush */
@@ -169,10 +206,11 @@ FN void wnum(u8 x, u8 y, u16 n) { char b[6]; u8 i = 5; b[5] = 0; do { b[--i] = '
 static const char *const place[9] = { "CRASH SITE", "DOCKS", "NIGHT LINE", "QUARANTINE", "GLASSHOUSE", "FOUNDRY", "HALDEN HQ", "THE CABLE", "THE CRADLE" };
 u8 ui_pause(void) BANKED {
   u8 i, x, y, sure = 0, w0 = wy; char c[6];
+  on = 40; frame();
   for (y = 2; y != 9; y++) wput(0, y, "                    ");
   wput(1, 2, place[area-1]); c[0] = '0'+(u8)(secs/60)/10; c[1] = '0'+(u8)(secs/60)%10; c[2] = ':'; c[3] = '0'+(u8)(secs%60)/10; c[4] = '0'+(u8)(secs%60)%10; c[5] = 0; wput(14, 2, c);
   wput(1, 4, "CORES"); wnum(7, 4, cores); for (i = x = 0; i != 9; i++) if (logs & (1 << i)) x++; wput(11, 4, "LOGS"); wnum(16, 4, x); wput(17, 4, "/9");
   wput(1, 6, "START  GO ON"); wput(1, 7, "SELECT GIVE UP"); on = 40; frame(); sfx(S_OK); for (; wy > 74; wy -= 9) { on = 40; frame(); }
-  while (1) { on = 40; frame(); if (KEYS & J_START) { i = 0; break; } if (!co && (hit[0] & J_SELECT)) { if (sure) { i = 1; break; } sure = 1; sfx(S_WARN); wput(1, 7, "SELECT AGAIN: QUIT"); } }
+  while (1) { on = 40; frame(); if (KEYS & J_START) { i = 0; break; } if (KEYS & J_SELECT) { if (sure) { i = 1; break; } sure = 1; sfx(S_WARN); wput(1, 7, "SELECT AGAIN: QUIT"); } }
   sfx(S_BACK); for (; wy < w0; wy += 9) { on = 40; frame(); } wy = w0; return i;
 }

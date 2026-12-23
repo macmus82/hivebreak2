@@ -4,11 +4,12 @@ import numpy as np
 import marines as M, spr
 from pack import cached
 SRC = ['rt.py', 'marines.py', 'spr.py', 'gen_marines.py']
-# picture number: standing 0-15 (gun direction); running 16+(run*6+step)*16+gun
+# picture number: standing 0-15 (gun direction); running 16+(run*6+step)*16+gun; going down 784-787
 def one(a):
     who, run, step, aim, moving = a
+    if run < 0: return spr.figure(M.frame(who, down=step), M.AX, M.AY, 0 if who == 'cole' else 1, 2)
     return spr.figure(M.frame(who, run*45, step/6, aim*22.5, moving), M.AX, M.AY, 0 if who == 'cole' else 1, 2)
-def jobs(who): return [(who, 0, 0, a, False) for a in range(16)]+[(who, r, s, a, True) for r in range(8) for s in range(6) for a in range(16)]
+def jobs(who): return [(who, 0, 0, a, False) for a in range(16)]+[(who, r, s, a, True) for r in range(8) for s in range(6) for a in range(16)]+[(who, -1, k, 0, False) for k in range(4)]
 def make(who):
     with Pool(6) as p: return p.map(one, jobs(who), 16)
 def build(pk):

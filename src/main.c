@@ -181,8 +181,7 @@ void vq(u8 bank, u16 src, u16 dst, u8 n) NONBANKED {
 }
 void mq(u16 at, u8 t, u8 a) NONBANKED { u8 *p; if (mq_n >= 16) return; p = mqb+(mq_n << 2); *p++ = (u8)at; *p++ = at >> 8; *p++ = t; *p = a; mq_n++; vq_left = vq_left > 2 ? vq_left-2 : 0; }
 
-FN void pads(void) NONBANKED { u8 k = joypad(); pad0[me] = pad[me]; pad[me] = k; hit[me] = k & ~pad0[me]; let[me] = pad0[me] & ~k; }
-static u8 last_f;
+static u8 last_f, soft;                               /* the last blank we waited for; steps since then that didn't wait */
 void frame(void) NONBANKED {
   u8 *p = oam+(on << 2), f;
   while (on < 40) { *p = 0; p += 4; on++; }           /* put the unused ones away */
@@ -190,9 +189,15 @@ void frame(void) NONBANKED {
   if (hud_go) { hud_go = 0; vq(1, (u16)hudb, 0x9C00, 2); vq(1, (u16)hudb+32, 0x9C20, 2); }
   ready = 1;
   while (ready) { __asm__("halt\nnop"); }
-  vq_h = 0; vq_n = 0; f = frames; late = f-last_f-1; last_f = f;
+  vq_h = 0; vq_n = 0; f = frames; late = f-last_f-1-soft; last_f = f; soft = 0;
   vq_left = 88;
   pads(); tick++;
+}
+/* the end of a step without a picture. What is queued can wait for the next step's picture while there is room for that
+   one's too; then go straight on, so the time this step didn't use helps the next. (Boss films need theirs at once.) */
+void half(void) NONBANKED {
+  if (vq_left < 40 || mq_n > 4) { on = 40; frame(); return; }
+  soft++; pads(); tick++;
 }
 void wait(u8 n) NONBANKED { while (n--) frame(); }
 
@@ -426,7 +431,9 @@ u8 see(u8 x0, u8 y0, u8 x1, u8 y1) __naked NONBANKED {
   __endasm;
 }
 /* how much of this frame is gone, in screen lines. Only pictures may depend on it, never the game */
-u8 spent(void) NONBANKED { u8 l; if (frames != last_f) return 255; l = LY_REG; return l > 143 ? l-144 : l+10; }
+u8 spent(void) NONBANKED {                             /* screen lines since this step should have begun; 255: it is late */
+  u8 l, d = frames-last_f; if (d < soft) return 0; if (d != soft) return 255; l = LY_REG; return l > 143 ? l-144 : l+10;
+}
 u8 big_n, bu_sp;
 static const u8 fx_look[33] = { 0,0,0, T_MUZ,3,2, T_SPARK,3,0, T_GORE0,3,0x21, T_BIT0,3,0x21, T_FLAME1,0,0x80, T_RING,4,2, 0,0,0, 0,0,0, 0,0,0, T_FLAME1,2,0xC0 };
 u8 fx_new(u8 k, u8 x, u8 y, u8 t, u8 a) NONBANKED {
@@ -440,8 +447,8 @@ u8 fx_new(u8 k, u8 x, u8 y, u8 t, u8 a) NONBANKED {
   return i;
 }
 void fx_clear(void) NONBANKED { memset(fx, 0, sizeof(effect)*NF); big_n = 0; }
-static u8 cells[64];                                  /* pieces of video memory for figures that come and go */
-u8 cell_get(u8 n) NONBANKED { u8 i, k = 0; for (i = 0; i != 64; i++) { k = cells[i] ? 0 : k+1; if (k == n) { k = i+1-n; while (n) { cells[i] = 1; i--; n--; } return k; } } return 255; }
+static u8 cells[48];                                  /* pieces of video memory for the aliens. The other 16 belong to the big blasts, which only this console draws */
+u8 cell_get(u8 n) NONBANKED { u8 i, k = 0; for (i = 0; i != 48; i++) { k = cells[i] ? 0 : k+1; if (k == n) { k = i+1-n; while (n) { cells[i] = 1; i--; n--; } return k; } } return 255; }
 void cell_free(u8 c, u8 n) NONBANKED { while (n) { cells[c] = 0; c++; n--; } }
 void flash(u8 st, u8 t) NONBANKED { if (!(opt & O_FLASH) && st < 5) return; light_st = st; light_t = t; }
 void quake(u8 n) NONBANKED { if (shake < n && (opt & O_SHAKE)) shake = n; }

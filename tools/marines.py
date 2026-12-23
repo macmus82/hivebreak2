@@ -88,8 +88,17 @@ def figure(who, run, phase, aim, moving=True, kick=0., gun='rifle'):
     return m
 
 
+def fallen(who, k):
+    """going down in four pictures; the last one lies there"""
+    t = (24, 52, 80, 88)[k]; m = Model(); m.push((t*.105, t*.02, 1.2+t*.02), yaw=-72)
+    m.push((0, 0, 0), tilt=t); m.push((0, -1.5 if k > 1 else 0, 0)); legs(m, who, .12*k, False, crouch=(1.5, 2.5, 1, 0)[k]); torso(m, who, gun=None); c = who == 'cole'
+    for s in (1, -1): m.cap(ARM, (s*(4.8 if c else 3.8), 0, 14.2), (s*(6.4 if c else 5.4), 1.5, 10.2-k), 1.5 if c else 1.2, 1.3)
+    m.pop(); m.pop(); m.pop()
+    return m
+
+
 def frame(*a, **k):
-    m = figure(*a, **k); P = m.arr(); pr, o = shoot(P, W, H, AX, AY, ss=4)
+    m = fallen(a[0], k['down']) if 'down' in k else figure(*a, **k); P = m.arr(); pr, o = shoot(P, W, H, AX, AY, ss=4)
     return pixels(pr, o, MATS, P, W, H, 4)
 
 
@@ -106,4 +115,5 @@ if __name__ == '__main__':
         rows.append(np.hstack([rgb(frame(who, 0, 0, a, False), who) for a in range(0, 360, 45)]))
         rows.append(np.hstack([rgb(frame(who, 270, p/8, 180), who) for p in range(8)]))
         rows.append(np.hstack([rgb(frame(who, 270, p/8, 270), who) for p in range(8)]))
+        rows.append(np.hstack([rgb(frame(who, down=p % 4), who) for p in range(8)]))
     im = Image.fromarray(np.vstack(rows)); im.resize((im.width*5, im.height*5), 0).save(sys.argv[1])
