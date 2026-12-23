@@ -97,7 +97,10 @@ void alien_hit(u8 i, u8 dmg, u8 ang, u8 how) BANKED {
 
 /* ---------------------------------------------------------------- moving about */
 #define go() alien_go(e)
-FN void keep_in(void) { if ((u8)(e->x >> 8) < 14 || (u8)(e->x >> 8) > 242) { e->x -= (i16)e->vx << 5; e->vx = -e->vx; } if ((u8)(e->y >> 8) < 14 || (u8)(e->y >> 8) > 212) { e->y -= (i16)e->vy << 5; e->vy = -e->vy; } }
+FN void keep_in(void) {
+  u8 v = x; if (v < 14 || v > 242) { e->x = v < 14 ? 0x0E00 : 0xF200; if ((v < 128) == (e->vx < 0)) e->vx = -e->vx; }
+  v = y; if (v < 14 || v > 212) { e->y = v < 14 || v > 234 ? 0x0E00 : 0xD400; if ((v < 128) == (e->vy < 0)) e->vy = -e->vy; }
+}
 FN void head(u8 a, u8 sp) { e->vx = mul6(SX(a), sp); e->vy = mul6(SY(a), sp); }
 FN void face(u8 a) { e->dir = ((a+4) >> 3) & 7; }
 /* the way to the prey: straight if nothing is in between, else along the flow map */
@@ -247,9 +250,9 @@ FN void ai(void) {
       break;
     case K_NEST:                                          /* makes more of them until it is gone */
       halt();
-      if (e->st == 0 && !e->t && en_n < 11) NEXT(1, 30);
+      if (e->st == 0 && !e->t && en_n < 9) NEXT(1, 30);
       if (e->st == 1 && !e->t) { s = nest_k[rndn(3)]; for (i = 0; i != 5; i++) { a = x+nx_[(i+e->b) & 3]; c = y+ny_[(i+e->b) & 3]; if (i == 4) { a = x; c = y; } if (free_c((c & 0xF0) | (a >> 4))) break; } if (i != 5) alien_new(s, a, c); e->b++; sfx(S_SPAWN); NEXT(2, 12); }
-      if (e->st == 2 && !e->t) NEXT(0, hard ? 90 : 130);
+      if (e->st == 2 && !e->t) NEXT(0, hard ? 110 : 170);
       break;
     case K_SAPPER:                                        /* runs, blinks, blows up, and takes its friends along */
       if (e->st == 0) { a = way()+(SX((tick << 1)+e->b) >> 3); head(a, s); face(a); if (pd < 24) { NEXT(1, 22); sfx(S_ALARM); } }

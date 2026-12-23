@@ -6,7 +6,7 @@ DIR = {(0, 1): 'd', (-1, 1): 'dl', (-1, 0): 'l', (-1, -1): 'ul', (0, -1): 'u', (
 
 class Bot:
     """style: 'good' bursts, dodges and flanks; 'hold' only holds fire and stands; 'run' holds fire and runs about"""
-    def __init__(s, g, seed=1, style='good', pad=0): s.g = g; s.seed = seed; s.r = random.Random(seed); s.style = style; s.t = 0; s.dir = (0, 0); s.hold = 0; s.busy = 0; s.keys = ''; s.pad = pad; s.stuck = 0; s.old = (0, 0); s.goal = None; s.quiet = 0
+    def __init__(s, g, seed=1, style='good', pad=0): s.g = g; s.seed = seed; s.r = random.Random(seed); s.style = style; s.t = 0; s.dir = (0, 0); s.hold = 0; s.busy = 0; s.keys = ''; s.pad = pad; s.stuck = 0; s.old = (0, 0); s.goal = None; s.quiet = s.sum = 0
     def me(s): return s.g.get('cur')
     def aliens(s): return [(i, s.g.get('ex', i), s.g.get('ey', i)) for i in range(16) if s.g.get('er', i)]
     def solid(s, x, y): return any(s.g.get('cm', (int(b) & 0xF0) | int(a) >> 4) & 5 for a in (x-6, x+5) for b in (y-4, y+3)) if 2 < x < 254 and 2 < y < 222 else True
@@ -32,8 +32,9 @@ class Bot:
         if g.get('sp_r') and math.hypot(x-g.get('sp_x'), y-g.get('sp_y')) > 22: return g.get('sp_x'), g.get('sp_y')
         w = [i for i in range(4) if g.get('sign', i)]
         if w: return [(128, 2), (253, 112), (128, 222), (2, 112)][w[(s.seed+g.get('depth')) % len(w)]]
-        A = s.aliens(); s.quiet = 0 if g.get('bu', 0, 'k') and any(g.get('pl', s.me(), 'tgt') == a[0] for a in A) else s.quiet+1
-        if A and s.quiet > 20: a = min(A, key=lambda a: math.hypot(a[1]-x, a[2]-y)); return (a[1], a[2]+4) if math.hypot(a[1]-x, a[2]-y) > 44 else None
+        A = s.aliens(); h = sum(max(g.get('en', i, 'hp'), 0) for i, _, _ in A); s.quiet = 0 if h < s.sum else s.quiet+1; s.sum = h
+        N = [a for a in A if g.get('en', a[0], 'kind') == 21] or A
+        if A and (s.quiet > 12 or N is not A): a = min(N, key=lambda a: math.hypot(a[1]-x, a[2]-y)); return (a[1], a[2]+4) if math.hypot(a[1]-x, a[2]-y) > 40 else None
         return None
     def think(s):
         g = s.g; s.t += 1; i = s.me(); x, y = g.get('pl', i, 'x') >> 8, g.get('pl', i, 'y') >> 8; A = s.aliens()
@@ -51,7 +52,7 @@ class Bot:
                     for _, ax, ay in A: e = math.hypot(ax-px, ay-py+6); q += 900/(e*e+60)*(2.2 if e < 26 else 1)
                     for sx, sy, vx, vy in S: t = st/1.3; e = math.hypot(sx+vx*t-px, sy+vy*t-py+8); q += 260/(e*e+20)
                 q += .012*math.hypot(nx-128, ny-112)+(.25 if d != s.dir else 0)+s.r.random()*.1
-                if go: q -= (.045 if A else .3)*((nx-x)*go[0]+(ny-y)*go[1])
+                if go: q -= (.07 if A else .3)*((nx-x)*go[0]+(ny-y)*go[1])
                 for k in range(6):
                     if g.get('it', k, 'k'): q += .012*math.hypot(nx-g.get('it', k, 'x'), ny-g.get('it', k, 'y'))
                 if best is None or q < best[0]: best = (q, d)
