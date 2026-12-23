@@ -21,6 +21,8 @@ area hides one piece; only one of the ways through leads to it, and its sign is 
 
 - **D-pad runs. Hold B fires.** The gun tracks a target in any direction while the legs go where you send them. Let go
   and press again: next target.
+  With B up the marine turns to look where they run (a sixth of a second after the last shot); the first shot of the
+  next burst is on the target at once.
 - **Hold A and the D-pad steers the gun by hand** while the legs keep running. Hand-aimed shots hit harder and pierce.
 - **Tap A while running: dodge.** Tap A standing still: the marine's own special.
 - **SELECT tags your partner in.** Solo, you command both marines. The one who jumps in strikes the ground and cannot be

@@ -162,7 +162,7 @@ FN void aim(void) {
     if ((h & J_B) && !M.jam) { M.last = M.gap < 50 ? M.last : 255; M.tgt = pick(M.last); }
     else if ((M.tgt == 255 && !(tick & 3)) || !((tick+mi) & 31)) { if (M.tgt == 255 || !see(cx, cy+7, ex[M.tgt], ey[M.tgt]+4)) M.tgt = pick(255); }
     if (M.wpn == W_SWARM && !(M.trig & 7) && M.tgt != 255) { u8 n = 0; for (i = 0; i != NE; i++) if (en[i].tag == mi+1) n++; if (n < 3+M.mk*2) { if (!en[M.tgt].tag) { en[M.tgt].tag = mi+1; sfx(S_LOCK); } M.tgt = pick(M.tgt); } }
-    if (M.tgt != 255) { turn(ang_to(cx, cy, ex[M.tgt], ey[M.tgt]), 5); M.last = M.tgt; }
+    if (M.tgt != 255) { turn(ang_to(cx, cy, ex[M.tgt], ey[M.tgt]), M.gap ? 32 : 5); M.last = M.tgt; }      /* the first shot goes to the target already */
     M.gap = 0;
   } else if (M.gap < 200) M.gap++;
 }
@@ -242,6 +242,7 @@ FN void marine_step(void) {
     if ((f & C_SLOW) || (M.wpn == W_LONG && M.chg > 4) || (M.wpn == W_THRESH && M.trig > 30)) { vx = vx/2; vy = vy/2; M.step += 3; } else M.step += 6;
     if (M.step >= 96) M.step -= 96;
     move(vx, vy); M.run = mv; M.walk = 1;
+    if (M.gap > 9 && M.steer != 1) turn(mv << 3, 4);          /* not firing: the whole marine looks where they run */
     if (blk && solid(PXM, PYM)) { M.x += PXM < 128 ? 256 : -256; M.y += PYM < 112 ? 256 : -256; }      /* caught in something solid: out, to the middle */
   } else { M.walk = 0; M.step = 0; }
   if ((cm[(y & 0xF0) | (x >> 4)] & C_BAD) && !M.inv) { store(); marine_hurt(mi, 1, ((M.run << 3)+32) & 63); load(mi); }
