@@ -83,3 +83,15 @@ def sheet(ims, cols, path, z=3):
     w, h = ims[0].size; o = Image.new('RGB', ((w+4)*cols, (h+4)*(-(-len(ims)//cols))), (30, 30, 34))
     for i, m in enumerate(ims): o.paste(m, ((w+4)*(i % cols)+2, (h+4)*(i//cols)+2))
     o.resize((o.width*z, o.height*z), 0).save(path)
+
+def poke_both(T, W, own=()):
+    """test changes for two linked machines: W is a list of (name, value, index, field); both get them at the same step of the game. own: machines that are watched"""
+    L.m_poke.argtypes = (C.c_int, vp, C.c_int, C.c_int, C.c_int, C.c_void_p, C.c_int, C.c_int); k = (max(T, key=lambda g: (g.get('tick')-T[0].get('tick')+128) & 255).get('tick')+3) & 255
+    for i, g in enumerate(T):
+        l = []
+        for n, v, j, f in W:
+            a = g.ad(n); z = 1
+            if f: g.get(n, 0, f); F, sz = g.S[{'pl': 'marine', 'en': 'alien'}[n]]; o, z, _ = F[f]; z = z if z < 3 else 1; a += j*sz+o
+            else: a += j
+            l += [(a+q, v >> 8*q & 255) for q in range(z)]
+        L.m_poke(i, g.m, g.ad('pads'), g.ad('tick'), k, np.array(l, np.int32).ctypes.data, len(l), int(g in own))

@@ -60,10 +60,19 @@ static bool wr(GB_gameboy_t *gb, uint16_t a, uint8_t v) {
   if (k >= 0) { w[k]++; w[3] = gb->pc; w[4] = a; }
   return true;
 }
+/* changes made by a test, on each machine at the very same step of the game (when it is about to read the pads) */
+typedef struct { M *m; int at, tick, k, n, done; int w[64][2]; } pk_t; static pk_t pk[2];
+static void pokes(GB_gameboy_t *gb, uint16_t a) {
+  int i, j; for (i = 0; i < 2; i++) if (pk[i].n && a == pk[i].at && &pk[i].m->gb == gb && GB_safe_read_memory(gb, pk[i].k) == pk[i].tick) { size_t z; uint16_t b; uint8_t *r = GB_get_direct_access(gb, GB_DIRECT_ACCESS_RAM, &z, &b); for (j = 0; j < pk[i].n; j++) r[pk[i].w[j][0]-0xC000] = pk[i].w[j][1]; pk[i].n = 0; pk[i].done++; }
+}
+static void exp_(GB_gameboy_t *gb, uint16_t a, uint8_t op) { (void)op; pokes(gb, a); }
+void m_poke(int slot, M *m, int at, int tick_at, int tick, int *w, int n, int own) { pk_t *p = pk+slot; p->m = m; p->at = at; p->k = tick_at; p->tick = tick; memcpy(p->w, w, n*8); p->n = n; if (!own) GB_set_execution_callback(&m->gb, exp_); }
+int m_poked(int slot) { return !pk[slot].n; }
 static int tk_at; static uint8_t tk_old;
 /* where the game counts its steps */
 void m_tick(int a) { tk_at = a; }
 static void ex(GB_gameboy_t *gb, uint16_t a, uint8_t op) {
+  pokes(gb, a);
   if (gb->sp >= 0xC000 && gb->sp < 0xE000 && gb->sp < w[5]) w[5] = gb->sp;
   if (!w[6]) tr[trn++ & 255] = (uint32_t)gb->mbc_rom_bank << 16 | a;
   if ((a >= 0x8000 && a < 0xFF80) || op == 0xFF) w[6]++;

@@ -4,7 +4,7 @@ ppm: how far the second console's crystal is off; cut: pull the cable after so m
 import sys, time
 from bot import *
 t0 = time.time(); seed, ppm, N, out = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]; opt = sys.argv[5:]; val = lambda n, d=0: next((int(o.split('=')[1]) for o in opt if o.startswith(n+'=')), d)
-mode = next((m for m in ('stand', 'rush') if m in opt), 'camp'); L.m_idle.argtypes = (vp, C.c_int, C.c_int); L.m_snap.restype = u8p; L.m_snap.argtypes = (vp,); L.m_waits.argtypes = (vp,); L.m_ser.argtypes = (vp,); L.m_ser.restype = C.c_uint
+mode = next((m for m in ('stand', 'rush') if m in opt), 'camp'); L.m_idle.argtypes = (vp, C.c_int, C.c_int); L.m_snap.restype = u8p; L.m_snap.argtypes = (vp,); L.m_poked.argtypes = (C.c_int,); L.m_ser.argtypes = (vp,); L.m_ser.restype = C.c_uint
 a = GB(dirty=seed); b = GB(dirty=seed+9); L.m_run(b.m, 7+seed % 5); L.m_link(a.m, b.m); T = (a, b); I = []; bad = []
 def both(n, ka=None, kb=None):
     if ka is not None: a.hold(ka)
@@ -22,18 +22,24 @@ while not (a.get('lk_on') and b.get('lk_on')) and n < 1200: both(5); n += 5
 print('linked after', n, 'frames; me', a.get('me'), b.get('me'), 'co', a.get('co'), b.get('co')); pair()
 if not a.get('co') or not b.get('co'): fail('no link'); sheet(I, 2, out, 2); sys.exit(1)
 P1, P2 = (a, b) if a.get('me') == 0 else (b, a)
+first = val('area')
+if first:                                                    # a saved game for two that starts at this area
+    d = [0, 0, first, int('hard' in opt), 0, 2, 1, *range(6), 0, 1, 6, 6, 6, 6, 0, *[0]*12, 60, 0, 255, 15, (1 << first-1) & 255 and ((1 << first-1)-1) & 255 or 255, 0, 10, 0, 5, 0, 0]
+    for g in T:
+        for i, v in enumerate(d): g.set('sv', v, i)
 both(100)
 for _ in range({'camp': 0, 'stand': 1, 'rush': 2}[mode]): tap('r', '')
 pair(); tap('a', ''); 
-if 'hard' in opt: tap('', 'r')
-pair(); tap('', 'a'); pair()
+if not first:
+    if 'hard' in opt: tap('', 'r')
+    pair(); tap('', 'a'); pair()
 if 'swap' in opt: tap('r', '')
 pair(); tap('a', '', 80)
 L.m_noise(val('noise'))
 # what the simulation owns: struct arrays without the fields that only the picture uses
 F = {n: fields(t) for n, t in (('pl', 'marine'), ('en', 'alien'), ('bu', 'bullet'), ('it', 'item'), ('hp_', 'helper'))}; NUM = dict(pl=2, en=16, bu=16, it=6, hp_=2)
 VIS = dict(en=('shown', 'an', 'at', 'tile', 'cell', 'pal', 'flash'), bu=('tile', 'at'), pl=(), it=('a',), hp_=())
-SINGLE = [('rs', 2), ('cores', 2), ('owned', 2), ('logs', 2), ('kills', 2), ('en_n', 1), ('bo_hp', 2), ('b_st', 1), ('b_i', 1), ('b_t', 1), ('bo_x', 1), ('bo_y', 1), ('bo_f', 1), ('bo_sf', 1), ('gst', 1), ('spawn_n', 1), ('combo', 1), ('area', 1), ('depth', 1), ('prog', 1), ('slow_t', 1), ('stop_t', 1), ('ex', 16), ('ey', 16), ('er', 16), ('sh', 24*8), ('cm', 224)]
+SINGLE = [('rs', 2), ('cores', 2), ('marks', 12), ('secs', 2), ('owned', 2), ('logs', 2), ('kills', 2), ('en_n', 1), ('bo_hp', 2), ('b_st', 1), ('b_i', 1), ('b_t', 1), ('bo_x', 1), ('bo_y', 1), ('bo_f', 1), ('bo_sf', 1), ('gst', 1), ('spawn_n', 1), ('combo', 1), ('area', 1), ('depth', 1), ('prog', 1), ('slow_t', 1), ('stop_t', 1), ('ex', 16), ('ey', 16), ('er', 16), ('sh', 24*8), ('cm', 224)]
 MASK = {n: np.concatenate([np.array([not any(o <= k % F[n][1] < o+z for q in VIS[n] for o, z, _ in (F[n][0][q],)) for k in range(F[n][1]*NUM[n])])]) for n in F}
 for g in T: L.m_idle(g.m, g.sym['_frame'] & 0xFFFF, (g.sym['_frame'] & 0xFFFF)+0x74); g.sn = L.m_snap(g.m)
 def state(g):
@@ -44,7 +50,7 @@ def state(g):
 def unify(g):                                                # frames of the game counted since the link, from the byte that wraps
     t = g.sn[g.ad('tick')-0xC000]; g.tk = getattr(g, 'tk', t); g.tk += (t-g.tk) & 255; return g.tk
 if 'watch' in opt: a.watch(at='_frame')
-A, B = Bot(a, seed), Bot(b, seed+50); A.me = lambda: a.get('cur'); B.me = lambda: b.get('cur'); hist = {}; cmp_ = diff = 0; f = 0; f0 = a.get('tick'); snap = 0; gf = vf = ff = fv = 0; cut = val('cut'); lifted = down = None; rooms = set(); lost = 0; seen_tk = [None, None]; IN = lambda g: g.get('wy') == 128; menus = 0; ended = 0; skipT = 0; mute = -1
+A, B = Bot(a, seed), Bot(b, seed+50); A.me = lambda: a.get('cur'); B.me = lambda: b.get('cur'); hist = {}; cmp_ = diff = 0; f = 0; f0 = a.get('tick'); snap = 0; gf = vf = ff = fv = 0; cut = val('cut'); lifted = down = None; rooms = set(); lost = 0; seen_tk = [None, None]; IN = lambda g: g.get('wy') == 128; menus = 0; ended = 0; skipT = godT = 0; mute = -1; until = val('until'); left = giants = 0; rk = random.Random(seed); quits = 0
 P = np.zeros(0x400000, np.uint32); pst = 0; L.m_prof2.argtypes = (vp, vp, C.c_void_p, C.c_int, C.c_int, C.c_int); pover = val('over')/100
 if 'diary' in opt:
     DN = [n for n in ('frame', 'half', 'link_pads', 'pop', 'step', 'draw', 'spent', 'hud_step') if '_'+n in a.sym]; DB = np.zeros((400000, 4), np.int32); L.m_diary.argtypes = (vp, vp, C.c_void_p, C.c_int, C.c_void_p, C.c_int); L.m_diary(a.m, b.m, np.array([a.sym['_'+n] for n in DN], np.int32).ctypes.data, len(DN), DB.ctypes.data, 400000)
@@ -66,27 +72,21 @@ while f < N:
             for i, g in enumerate(T): unify(g) > mute and hist.setdefault(g.tk, {}).__setitem__(i, state(g))
         q = (a.get('tick')-t1) & 255; gf += q; vf += 2
         if a.get('gst') == 1: ff += q; fv += 2
-        same = L.m_waits(a.m) and L.m_waits(b.m) and a.sn[a.ad('tick')-0xC000] == b.sn[b.ad('tick')-0xC000] and a.get('tick') == b.get('tick')
-        hands = 0
-        if same and ('god' in opt or down is not None):      # change both at the same step
-            for i in (0, 1):
-                if 'god' in opt and all(g.get('pl', i, 'act') < 3 for g in T):
-                    if any(g.get('pl', i, 'hp') != g.get('pl', i, 'hpmax') for g in T):
-                        hands = 1
-                        for g in T: g.set('pl', g.get('pl', i, 'hpmax'), i, 'hp')
-            if down is not None and f == down+f % 2 and all(g.get('pl', P1.get('cur'), 'act') == 0 for g in T):
-                for g in T: g.set('pl', 0, P1.get('cur'), 'hp'); g.set('pl', 3, P1.get('cur'), 'act'); g.set('pl', 0, P1.get('cur'), 't'); g.set('pl', 0, P1.get('cur'), 'step')
-                down = f; hands = 1; pair()
+        W = []; free = L.m_poked(0) and L.m_poked(1)             # changes, made on both at the same step
+        if free and 'god' in opt and f-godT > 20: godT = f; W += [('pl', 6, i, 'hp') for i in (0, 1)]
+        if free and down is not None and f == down+f % 2 and all(g.get('pl', P1.get('cur'), 'act') == 0 for g in T): u_ = P1.get('cur'); W += [('pl', 0, u_, 'hp'), ('pl', 3, u_, 'act'), ('pl', 0, u_, 't'), ('pl', 0, u_, 'step')]; down = f; pair()
+        elif down is not None and f == down+f % 2: down += 2
         if down is not None and f > down+40 and lifted is None and a.get('pl', P1.get('cur'), 'act') < 3: lifted = f; pair()
-        if 'skip' in opt and same and f-skipT > 240 and not cut:
-            skipT = f; hands = 1
-            for g in T:
-                if g.get('bo_on'): g.set('bo_hp', 1); g.set('bo_hp', 0, 1)
-                elif g.get('gst') < 3: g.set('gst', 3)
-                if not g.get('bo_on') and g.get('task') != 5: g.set('pl', 5 << 8, 0, 'y'); g.set('pl', 128 << 8, 0, 'x')
-        if hands: hist.pop(a.tk, None); hist.pop(a.tk+1, None); mute = a.tk+1     # what the test itself changed between two looks
+        if free and 'skip' in opt and f-skipT > (110 if a.get('gst') < 3 else 20) and not cut and not (until and a.get('area') >= until):
+            skipT = f; u_ = int(a.get('pl', 0, 'act') > 2); W += [('gst', 3, 0, None)]
+            if a.get('task') == 5: giants += bool(a.get('bo_on')); a.get('bo_on') and pair(); W += [('bo_on', 0, 0, None)]
+            else: W += [('pl', 5 << 8, u_, 'y'), ('pl', 128 << 8, u_, 'x')]
+        if W: poke_both(T, W, own=(a,) if 'watch' in opt else ())
+        if until and a.get('area') >= until and a.get('gst') == 1:
+            left += 2
+            if left > 200: break
     else:
-        menus += 1; k = menus % 4; both(3, 's' if k == 0 else '', 's' if k == 2 else ''); both(9, '', ''); f += 12
+        menus += 1; k = menus % 8; q = lambda j: 's' if k == j else rk.choice('lraua') if k in (1, 2, 3, 5, 6) and rk.random() < .5 else ''; both(3, q(0), q(4)); both(9, '', ''); f += 12
         for i, g in enumerate(T): unify(g)
         if menus % 6 == 0: pair()
     for k in [k for k in hist if k < max(hist)-6]:
@@ -103,7 +103,7 @@ while f < N:
     if lost and f > lost+100: break
     if not cut and not (a.get('lk_on') and b.get('lk_on')): ended = 1; print('link ended at', f, 'why', a.get('lk_why'), b.get('lk_why')); break
     if f-snap > max(N//14, 300): snap = f; pair()
-print(f'{mode} seed {seed} ppm {ppm}: {len(rooms)} rooms, last {max(rooms) if rooms else 0}, kills {w(a, "kills")}, compared {cmp_} steps, {diff} differ, damaged bytes {a.get("lk_bad")} {b.get("lk_bad")}, speed {100*gf//max(vf, 1)}%, in fights {100*ff//max(fv, 1)}%', 'lost' if lost else '')
+print(f'{mode} seed {seed} ppm {ppm}: {len(rooms)} rooms, {giants} giants, {menus} looks at screens, last {max(rooms) if rooms else 0}, kills {w(a, "kills")}, compared {cmp_} steps, {diff} differ, damaged bytes {a.get("lk_bad")} {b.get("lk_bad")}, speed {100*gf//max(vf, 1)}%, in fights {100*ff//max(fv, 1)}%', 'lost' if lost else '')
 if 'prof' in opt:
     import bisect, prof
     s = prof.names(a); at = [x[0] for x in s]; T_ = {}
