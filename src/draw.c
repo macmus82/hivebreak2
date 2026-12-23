@@ -113,7 +113,8 @@ void hud_init(void) BANKED {
   if (vq_left < 60) frame(); vq(ART(HUD), 0x8C81, 50); frame(); vq(ART(HUD)+50*16, 0x8FA1, 6); vq(ART(HUDAT), 0x9C01, 4); frame();
   hud_go = 1; frame(); wy = 128; msg_t = 0; last_h = last_c = 255; hud_new = 1; face_now = 255;
 }
-void say(const char *s, u8 t) BANKED { u8 i; for (i = 0; i != 12; i++) msg[i] = *s ? glyph(*s++) : HT; msg_t = t; hud_new = 1; }
+static const char words[][12] = { "", "CRASH SITE", "DOCKS", "NIGHT LINE", "QUARANTINE", "GLASSHOUSE", "FOUNDRY", "HALDEN HQ", "THE CABLE", "THE CRADLE", "HARROWER", "UNDERTOW", "CHASER", "MATRON", "BLOOM", "SMELTER", "HALE", "CLIMBER", "CALLER", "KILL NESTS", "HOLD OUT", "STAY INSIDE", "BIG WAVE", "CONTACT", "ALL CLEAR", "PATCHED UP", "HIVE CORES", "STRONGER", "EVIDENCE", "PAUSED", "NEW WEAPON", "HOLD B FIRE", "HOLD A AIM", "TAP A DODGE", "SELECT SWAP", "BLACKOUT", "LINK LOST" };
+void say(u8 n, u8 t) BANKED { u8 i; const char *s = words[n]; for (i = 0; i != 12; i++) msg[i] = *s ? glyph(*s++) : HT; msg_t = t; hud_new = 1; }
 FN void num(u8 *p, u8 n) { u8 t = 0; while (n > 9) { n -= 10; t++; } if (t) *p++ = glyph('0')+t; *p = glyph('0')+n; }
 /* worked out over two tick, the top row and then the bottom row */
 void hud_step(void) BANKED {

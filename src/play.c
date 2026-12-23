@@ -48,10 +48,10 @@ FN void task_start(void) {
   nk = depth == 0 ? 2 : depth == 1 ? 3 : depth == 2 ? 4 : 6; if (area > 2 && nk < 3) nk = 3;
   budget = 5+area+depth+(depth >> 1); if (diff) budget += budget >> 2; if (co) budget += budget >> 1; waves = depth > 2 ? 3 : 2; prog = 255; tl = 0; gst = G_FIGHT;
   if (task == O_ELITE) { budget += budget >> 2; waves = 3; }
-  if (task == O_NEST) { nest_k[0] = K_MITE; nest_k[1] = a->k[1]; nest_k[2] = a->k[0]; for (i = 0; i != 3; i++) { free_near(i == 0 ? 60 : i == 1 ? 196 : 128, i == 2 ? 54 : 150); alien_new(K_NEST, mid_x, mid_y); } waves = 0; say("KILL NESTS", 150); return; }
-  if (task == O_HOLD) { prog = 44; tl = 0; budget = 4+(area >> 1); say("HOLD OUT", 150); wave(); return; }
-  if (task == O_LINK) { free_near(128, 112); sp_x = mid_x; sp_y = mid_y; sp_r = 38; prog = 0; tl = 0; budget = 4+(area >> 1); say("STAY INSIDE", 150); wave(); return; }
-  waves--; wave(); say(task == O_ELITE ? "BIG WAVE" : "CONTACT", 90);
+  if (task == O_NEST) { nest_k[0] = K_MITE; nest_k[1] = a->k[1]; nest_k[2] = a->k[0]; for (i = 0; i != 3; i++) { free_near(i == 0 ? 60 : i == 1 ? 196 : 128, i == 2 ? 54 : 150); alien_new(K_NEST, mid_x, mid_y); } waves = 0; say(Y_NESTS, 150); return; }
+  if (task == O_HOLD) { prog = 44; tl = 0; budget = 4+(area >> 1); say(Y_HOLD, 150); wave(); return; }
+  if (task == O_LINK) { free_near(128, 112); sp_x = mid_x; sp_y = mid_y; sp_r = 38; prog = 0; tl = 0; budget = 4+(area >> 1); say(Y_INSIDE, 150); wave(); return; }
+  waves--; wave(); say(task == O_ELITE ? Y_ELITE : Y_CONTACT, 90);
 }
 /* 1 when the task is done */
 FN u8 task_step(void) {
@@ -95,12 +95,12 @@ static const u8 w_order[12] = { W_BREACH, W_DRAGON, W_SAW, W_ARC, W_STICK, W_LON
 FN void take(void) {
   u8 i, k = got; marine *m = pl; got = 0;
   switch (k) {
-    case I_BIGMED: for (i = 0; i != 2; i++, m++) { m->hp = m->hp+3 > m->hpmax ? m->hpmax : m->hp+3; if (m->act == A_DOWN) m->act = A_OUT; } sfx(S_VITALS); say("PATCHED UP", 100); break;
-    case I_CORES: cores += 8+area; sfx(S_CORE2); say("HIVE CORES", 100); break;
-    case I_HEART: for (i = 0; i != 2; i++, m++) { if (m->hpmax < 7) m->hpmax++; m->hp = m->hpmax; } sfx(S_VITALS); say("STRONGER", 100); break;
-    case I_LOG: logs |= 1 << (area-1); sfx(S_EVID); say("EVIDENCE", 140); break;
+    case I_BIGMED: for (i = 0; i != 2; i++, m++) { m->hp = m->hp+3 > m->hpmax ? m->hpmax : m->hp+3; if (m->act == A_DOWN) m->act = A_OUT; } sfx(S_VITALS); say(Y_PATCHED, 100); break;
+    case I_CORES: cores += 8+area; sfx(S_CORE2); say(Y_CORES, 100); break;
+    case I_HEART: for (i = 0; i != 2; i++, m++) { if (m->hpmax < 7) m->hpmax++; m->hp = m->hpmax; } sfx(S_VITALS); say(Y_STRONGER, 100); break;
+    case I_LOG: logs |= 1 << (area-1); sfx(S_EVID); say(Y_LOG, 140); break;
     case I_CRATE: { u8 j = rndn(4); for (i = 0; i != 12; i++) { k = w_order[i]; if (owned & (1 << k)) continue; if (!j) break; j--; } if (i == 12) for (i = 0; i != 12; i++) if (!(owned & (1 << w_order[i]))) { k = w_order[i]; break; }
-      owned |= 1 << k; m = pl+lead; m->wpn = k; m->mk = marks[k]; m->heat = m->jam = m->chg = 0; m->fresh = 8; sfx(S_WEAPON); break; }
+      owned |= 1 << k; m = pl+lead; m->wpn = k; m->mk = marks[k]; m->heat = m->jam = m->chg = 0; m->fresh = 8; sfx(S_WEAPON); say(Y_NEWGUN, 90); break; }
   }
   hud_new = 1;
 }
@@ -120,8 +120,7 @@ static const u8 ent_x[4] = { 128, 231, 128, 25 }, ent_y[4] = { 26, 116, 200, 116
 FN void put_in(void) {                                      /* the marines come in at `entry` */
   u8 i; for (i = 0; i != 2; i++) { marine *m = pl+i; if (co && m->act >= A_DOWN) { m->act = A_RUN; if (!m->hp) m->hp = 1; } m->x = (u16)(ent_x[entry]+(co ? i ? 6 : -6 : 0)) << 8; m->y = (u16)ent_y[entry] << 8; m->px = m->py = 0; m->tgt = m->last = 255; m->a_t = m->steer = m->chg = 0; m->inv = 40; if (m->act < A_DOWN) m->act = A_RUN; }
 }
-static const char *const names[9] = { "CRASH SITE", "DOCKS", "NIGHT LINE", "QUARANTINE", "GLASSHOUSE", "FOUNDRY", "HALDEN HQ", "THE CABLE", "THE CRADLE" };
-FN void pause(void) { say("PAUSED", 255); hud_step(); hud_step(); do { frame(); } while (!((hit[0] | (co ? hit[1] : 0)) & J_START)); say("", 1); }
+FN void pause(void) { say(Y_PAUSED, 255); hud_step(); hud_step(); do { frame(); } while (!((hit[0] | (co ? hit[1] : 0)) & J_START)); say(Y_NONE, 1); }
 enum { E_DEAD = 8 };
 FN u8 room_run(void) {
   u8 g, dead = 0; gt = 0; gst = G_IN; prog = 255; spawn_n = 0;
@@ -132,7 +131,7 @@ FN u8 room_run(void) {
     if (dbg_kind) { if (!spawn_n && en_n < dbg_n) { if (dbg_pal != 255) { u8 c[3]; c[0] = c[1] = c[2] = dbg_pal; colours(c); dbg_pal = 255; } spawn_q[spawn_n++] = dbg_kind; } continue; }
     switch (gst) {
       case G_IN: if (++gt == 26) { if (task == O_BOSS) { gst = G_FIGHT; } else { gates_set(1); sfx(S_GATE); task_start(); } } break;
-      case G_FIGHT: if (task_step()) { gst = G_PRIZE; gt = 0; sfx(S_CLEAR); say("ALL CLEAR", 100); prog = 255; } break;
+      case G_FIGHT: if (task_step()) { gst = G_PRIZE; gt = 0; sfx(S_CLEAR); say(Y_CLEAR, 100); prog = 255; } break;
       case G_PRIZE: if (++gt == 30) { item *q = it; u8 i; for (i = 0; i != NP-1 && q->k; i++) q++; free_near(128, 120); q->k = prize; q->x = mid_x; q->y = mid_y; q->t = 10; q->a = 0; fx_new(X_RING, mid_x, mid_y-6, 14, 0); } if (gt == 60) { if (task == O_BOSS) { gate = 1; sign[0] = I_NONE; } ways(); gst = G_OPEN; } break;
     }
     if (got) take();
@@ -140,7 +139,7 @@ FN u8 room_run(void) {
     if (pl[0].act >= A_DOWN && pl[1].act >= A_DOWN && !(pl[lead].act == A_DOWN && pl[lead].t < 90)) { if (++dead > 40) return E_DEAD; } else dead = 0;
   }
 }
-FN void room_show(u8 n) { room_load(n); colours(ar[area-1].col); weather = ar[area-1].wea; put_in(); lead = co ? 0 : cur; cam_snap(); pal_new = P_BG | P_OB; }
+FN void room_show(u8 n) { room_load(n); memcpy(obp, obj_pal, 40); colours(ar[area-1].col); weather = ar[area-1].wea; put_in(); lead = co ? 0 : cur; cam_snap(); pal_new = P_BG | P_OB; }
 /* one area: five rooms and the giant. 1: done, 0: both marines are down */
 u8 area_run(void) BANKED {
   u8 i, j, g; for (i = 0; i != 6; i++) order[i] = i; for (i = 5; i; i--) { j = rndn(i+1); g = order[i]; order[i] = order[j]; order[j] = g; }
@@ -150,14 +149,14 @@ u8 area_run(void) BANKED {
     gate = 1 << entry; task = depth == ROOMS_N ? O_BOSS : plan_[area-1][depth]; if (task == O_BOSS) { gate = 0; prize = I_CORES; }
     room_show(task == O_BOSS ? arenas[area-1] : area_rooms[area-1][order[depth]]);
     if (task == O_BOSS) boss_start(area-1); fade_in(); if (task == O_BOSS) song(boss_song[area-1]); else if (!depth) song(ar[area-1].song);
-    if (!depth) say(names[area-1], 120);
+    if (!depth) say(Y_AREA1+area-1, 120);
     g = room_run(); if (g != E_DEAD) prize = sign[g]; fade_out(); weather = 0; if (g == E_DEAD) return 0;
     if (task == O_BOSS) return 1;
     entry = (g+2) & 3; depth++;
   }
 }
 void play(void) BANKED {
-  u8 i; memcpy(obp, obj_pal, 40); vq(ART(FX), 0x8200, 32); frame(); vq(ART(FX)+512, 0x8400, 64); frame();
+  u8 i; vq(ART(FX), 0x8200, 32); frame(); vq(ART(FX)+512, 0x8400, 64); frame();
   hud_init(); marines_init(); pl[0].act = A_RUN; cur = 0; owned = 1 << W_RIFLE | 1 << W_FROST; area = dbg_area ? dbg_area : 1;
   while (1) {
     if (area_run()) { if (area < 9) area++; else area = 1; }

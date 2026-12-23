@@ -161,9 +161,11 @@ extern u8 bo_on, bo_f, bo_x, bo_y, bo_sf, bo_sx, bo_sy; extern i16 bo_hp, bo_max
 void boss_start(u8 n) BANKED; void boss_step(void) BANKED; void film_step(void) BANKED; void boss_hit(u8 part, u8 dmg, u8 ang, u8 how) BANKED;
 extern u8 fi_x, fi_r, fi_h, fi_or, fi_b; extern u16 fi_p;
 void fade_out(void) BANKED; void fade_in(void) BANKED;
-void draw(void) BANKED; void boom_reset(void) BANKED; void hud_init(void) BANKED; void hud_step(void) BANKED; void say(const char *s, u8 t) BANKED;
+void draw(void) BANKED; void boom_reset(void) BANKED; void hud_init(void) BANKED; void hud_step(void) BANKED; void say(u8 n, u8 t) BANKED;            /* a line in the status bar for t frames: the words live in draw.c, in the bank that prints them */
+enum { Y_NONE, Y_AREA1, Y_AREA2, Y_AREA3, Y_AREA4, Y_AREA5, Y_AREA6, Y_AREA7, Y_AREA8, Y_AREA9, Y_BOSS1, Y_BOSS2, Y_BOSS3, Y_BOSS4, Y_BOSS5, Y_BOSS6, Y_BOSS7, Y_BOSS8, Y_BOSS9, Y_NESTS, Y_HOLD, Y_INSIDE, Y_ELITE, Y_CONTACT, Y_CLEAR, Y_PATCHED, Y_CORES, Y_STRONGER, Y_LOG, Y_PAUSED, Y_NEWGUN, Y_H1, Y_H2, Y_H3, Y_H4, Y_BLACKOUT, Y_WAITING };
+
 void quake(u8 n);
-void cam_snap(void) BANKED; void hint(u8 n) BANKED;
+void cam_snap(void) BANKED;
 
 /* ---------------------------------------------------------------- sound */
 void snd_tick(void);

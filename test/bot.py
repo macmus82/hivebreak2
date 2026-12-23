@@ -52,7 +52,7 @@ class Bot:
                     for _, ax, ay in A: e = math.hypot(ax-px, ay-py+6); q += 900/(e*e+60)*(2.2 if e < 26 else 1)
                     for sx, sy, vx, vy in S: t = st/1.3; e = math.hypot(sx+vx*t-px, sy+vy*t-py+8); q += 260/(e*e+20)
                 q += .012*math.hypot(nx-128, ny-112)+(.25 if d != s.dir else 0)+s.r.random()*.1
-                if go: q -= (.07 if A else .3)*((nx-x)*go[0]+(ny-y)*go[1])
+                if go: q -= (.22 if s.g.get('sp_r') else .07 if A else .3)*((nx-x)*go[0]+(ny-y)*go[1])
                 for k in range(6):
                     if g.get('it', k, 'k'): q += .012*math.hypot(nx-g.get('it', k, 'x'), ny-g.get('it', k, 'y'))
                 if best is None or q < best[0]: best = (q, d)

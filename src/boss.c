@@ -107,7 +107,7 @@ void boss_step(void) BANKED {
     case B_STUN: if (r == 2) { mood = 0; begin(B_IDLE, q_idle); } if (!(tick & 15)) fx_new(X_STEAM, ex[1]+(vrnd() & 15)-8, ey[1], 20, 1); break;
     case B_DIE:
       if (!(tick & 7)) { fx_new(X_BOOM, bx+(vrnd() & 63)-32, by-40+(vrnd() & 63), 0, 0); sfx(S_BOOM); quake(6); }
-      if (r == 2) { u8 i; sfx(S_BIGBOOM); quake(30); flash(3, 10); for (i = 0; i != 6; i++) { en[i].kind = 0; er[i] = et[i] = 0; } st = B_GONE; boss_bar = 0; hud_new = 1; bo_on = 0; say("HARROWER", 200); }
+      if (r == 2) { u8 i; sfx(S_BIGBOOM); quake(30); flash(3, 10); for (i = 0; i != 6; i++) { en[i].kind = 0; er[i] = et[i] = 0; } st = B_GONE; boss_bar = 0; hud_new = 1; bo_on = 0; say(Y_BOSS1+who, 200); }
       break;
   }
 }
