@@ -11,14 +11,14 @@ static u8 ph, k, n, nf, nx, ny, nm, sn, buf, r0, head[19], flashing; static u16 
 u8 boss_bar, mk_n, mk_x[6], mk_y[6], mk_t[6]; static u8 mk_k[6];
 typedef struct { u8 b; u16 p; u8 w, h, cx, cy, x0, y0, x1, y1, hp, pain, bite; } giant;      /* bite: parts that don't hurt to touch */
 #define GI(a) ART(FILM_##a), a##_W, a##_H, a##_CX, a##_CY, a##_X0, a##_Y0, a##_X1, a##_Y1
-static const giant gi[10] = { { GI(HARROWER), 106, 130, 1 }, { GI(UNDERTOW), 94, 120, 0 }, { GI(CHASER), 94, 120, 0 }, { GI(MATRON), 106, 130, 0 }, { GI(BLOOM), 112, 140, 1 },
-  { GI(SMELTER), 125, 140, 0 }, { GI(WALKER), 125, 140, 0 }, { GI(CLIMBER), 119, 130, 0 }, { GI(CALLER), 112, 140, 0 }, { GI(VOICE), 119, 130, 0 } };
+static const giant gi[10] = { { GI(HARROWER), 106, 130, 1 }, { GI(UNDERTOW), 100, 120, 0 }, { GI(CHASER), 150, 120, 0 }, { GI(MATRON), 140, 130, 0 }, { GI(BLOOM), 130, 140, 1 },
+  { GI(SMELTER), 160, 140, 0 }, { GI(WALKER), 175, 140, 0 }, { GI(CLIMBER), 190, 130, 0 }, { GI(CALLER), 160, 140, 0 }, { GI(VOICE), 160, 130, 0 } };
 static const giant *G;
 
-/* where the giant can be hit follows the picture that can be seen */
+/* where the giant can be hit follows the picture that can be seen. While it is stunned it is safe to touch */
 FN void parts(void) {
   u8 i, w; u8 *p = head+1; alien *e = en;
-  for (i = 0; i != 6; i++, p += 3, e++) if (e->kind == K_GIANT) { w = bo_sm ? (G->w << 3)-p[0] : p[0]; ex[i] = (bo_sx << 3)+w; ey[i] = (bo_sy << 3)+p[1]; w = b_air ? 0 : p[2]; er[i] = w; e->x = (u16)ex[i] << 8; e->y = (u16)ey[i] << 8; et[i] = i == G->bite ? 0 : w > 4 ? w-2 : 0; }
+  for (i = 0; i != 6; i++, p += 3, e++) if (e->kind == K_GIANT) { w = bo_sm ? (G->w << 3)-p[0] : p[0]; ex[i] = (bo_sx << 3)+w; ey[i] = (bo_sy << 3)+p[1]; w = b_air ? 0 : p[2]; er[i] = w; e->x = (u16)ex[i] << 8; e->y = (u16)ey[i] << 8; et[i] = i == G->bite || st == B_STUN ? 0 : w > 4 ? w-2 : 0; }
 }
 u8 film_busy(void) BANKED { return MOVING ? 1 : 0; }
 void film_step(void) BANKED {
@@ -73,6 +73,7 @@ void boss_hit(u8 p, u8 dmg, u8 ang, u8 how) BANKED {
   u8 b, m = pm[p];
   if (st >= B_DIE || st == B_RISE) return;
   if (how & H_BLAST) dmg >>= 1;                                /* a blast reaches several parts at once */
+  if (how & (H_FIRE | H_COLD)) dmg++; else if (how & H_ZAP) dmg += (dmg+1) >> 1;      /* short arms: whoever goes that near a giant is paid for it */
   if (!m) { if (!(how & H_ALL)) { if (!(tick & 3)) fx_new(X_SPARK, ex[p]-(SX(ang) >> 2), ey[p]-(SY(ang) >> 2), 5, 0); sfx(S_CLINK); return; } dmg >>= 1; }
   else if (m == 1) dmg = (dmg+1) >> 1; else if (m == 3) dmg += dmg >> 1; else if (m == 4) dmg += dmg;
   if (!dmg) dmg = 1; if (m > 1) pain += dmg; if (m == 3) pain += dmg;

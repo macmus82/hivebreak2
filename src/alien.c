@@ -72,7 +72,7 @@ FN void die(u8 i, u8 ang) {
 void alien_hit(u8 i, u8 dmg, u8 ang, u8 how) BANKED {
   alien *a = en+i; u8 d, j;
   if (!er[i]) return;
-  if (a->flags & F_GHOST) { if (a->kind != K_BLOOMER || !(how & H_BLAST)) { if (a->kind == K_BLOOMER && !(how & H_FIRE)) sfx(S_CLINK); return; } }
+  if (a->flags & F_GHOST) { if (a->kind != K_BLOOMER) return; if (!(how & H_BLAST)) { dmg = (dmg+3) >> 2; if (!(how & H_FIRE)) sfx(S_CLINK); } }
   if (a->flags & F_BOSS) { boss_hit(i, dmg, ang, how); return; }
   if (a->kind == K_SLAG) { if (how & H_FIRE) return; if (how & H_COLD) dmg += 2; }
   else if (a->flags & F_HID) { a->flags &= ~F_HID; a->st = 3; a->t = 30; }                /* found it */
@@ -172,7 +172,10 @@ FN void ai(void) {
       break;
     case K_LEAPER:                                        /* over walls and pits, and nothing touches it in the air */
       if (e->st == 0) { stroll(s); if (!e->t && pd < 136) { NEXT(1, 24); face(pa); } }
-      else if (e->st == 1) { face(pa); if (!e->t) { NEXT(2, 32); er[ei] = 0; e->flags |= F_FLY; e->vx = ((i16)px-x)/2; e->b = (u8)(i8)(((i16)py-y)/2); e->a = 0; sfx(S_POUNCE); fx_new(X_SMOKE, x, y, 10, 0); } }
+      else if (e->st == 1) { face(pa); if (!e->t) {
+        u8 tx = px, ty = py;                                  /* no room to land last time (someone stands in a doorway): somewhere free nearby */
+        if (!er[ei]) for (i = 40; i; i--) { c = rnd(); if (free_c(c) && dist8((c << 4)+8, (c & 0xF0)+10, x, y) < 90) { tx = (c << 4)+8; ty = (c & 0xF0)+10; break; } }
+        NEXT(2, 32); er[ei] = 0; e->flags |= F_FLY; e->vx = ((i16)tx-x)/2; e->b = (u8)(i8)(((i16)ty-y)/2); e->a = 0; sfx(S_POUNCE); fx_new(X_SMOKE, x, y, 10, 0); } }
       if (e->st == 2) {
         if (e->t) { e->vy = (i8)e->b-28+(e->a << 3); e->a++; }
         else { e->flags &= ~F_FLY; if (!free_c((y & 0xF0) | (x >> 4))) { NEXT(1, 4); break; } show(); NEXT(3, 30); quake(2); sfx(S_STOMP); fx_new(X_SMOKE, x-6, y, 10, 0); fx_new(X_SMOKE, x+6, y, 12, 0); }
@@ -192,7 +195,7 @@ FN void ai(void) {
       else if (e->st == 2) { if (!e->t || hitwall) NEXT(3, 44); }
       else if (!e->t) NEXT(0, 70);
       break;
-    case K_BLOOMER:                                       /* rooted; shut it can only be blown up */
+    case K_BLOOMER:                                       /* rooted; shut, little gets through but a blast */
       halt();
       if (e->st == 0) { e->flags |= F_GHOST; if (!e->t && pd < 150) NEXT(1, 28); }
       else if (e->st == 1) { if (!e->t) { e->flags &= ~F_GHOST; e->a = hard ? 4 : 3; NEXT(2, 4); } }
@@ -273,7 +276,7 @@ FN void think(void) {
   pd = dist8(x, y, px, py); pa = ang_to(x, y, px, py); hitwall = e->d; e->d = 0;
   if (!((u8)((tick >> 2)+(ei >> 2)) & 3)) {
     u8 k = (y & 0xF0) | (x >> 4); e->c = see(x, y, px, py);
-    if ((cm[k] & C_WALK) && !(e->flags & (F_FLY | F_HID)) && e->kind != K_EEL && !hitwall) { u8 i; static const u8 nb[4] = { 1, 255, 16, 240 }; for (i = 0; i != 4; i++) if (free_c(k+nb[i])) { place(k+nb[i]); break; } }      /* it stands in something */
+    if ((cm[k] & C_WALK) && !(e->flags & (F_FLY | F_HID)) && e->kind != K_EEL) { u8 i; static const u8 nb[4] = { 1, 255, 16, 240 }; for (i = 0; i != 4; i++) if (free_c(k+nb[i])) { place(k+nb[i]); break; } }      /* it stands in something */
   }
   ai(); if (!e->kind) return; if (e->flags & F_FLY) keep_in();
   if (mv_[e->st & 3]) e->want = e->cold ? 2 : 1;
@@ -302,7 +305,7 @@ FN void look(void) {
 }
 #undef e
 void apart(u8 i, u8 j) { alien *a = en+i; i8 sx, sy; if (a->flags & F_HEAVY) return; sx = a->vx; sy = a->vy; j = ang_to(ex[j], ey[j], ex[i], ey[i]); a->vx = SX(j); a->vy = SY(j); alien_go(a); a->vx = sx; a->vy = sy; }
-void bite(u8 i, u8 m) { marine_hurt(m, en[i].kind == K_GIANT ? 2 : kd[en[i].kind-1].dmg, ang_to(ex[i], ey[i], PXH(pl+m), PYH(pl+m)-3)); }
+void bite(u8 i, u8 m) { marine_hurt(m, en[i].kind == K_GIANT ? 1+hard : kd[en[i].kind-1].dmg, ang_to(ex[i], ey[i], PXH(pl+m), PYH(pl+m)-3)); }
 /* a burst whose turn has come: 0 a charge, 1 spores */
 FN void burst_next(void) {
   u8 i, r, bx = bqx[0], by = bqy[0], k = bqk[0]; bqn--; for (i = 0; i != bqn; i++) { bqx[i] = bqx[i+1]; bqy[i] = bqy[i+1]; bqk[i] = bqk[i+1]; }

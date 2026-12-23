@@ -124,7 +124,7 @@ def job(n):
 
 
 def build(pk, names=None):
-    names = names or list(R.ROOMS)
+    names = names or list(R.ROOMS); bad = R.check(); assert not bad, bad
     with Pool(6) as p: out = dict(p.imap_unordered(job, names))
     rows = []
     for n in names:

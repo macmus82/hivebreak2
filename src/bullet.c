@@ -31,7 +31,7 @@ FN u8 spec_b(bullet *b, u8 i) {
       return 0;
     case B_BALL:
       if (b->t & 1) { shot *s = sh; for (j = 0; j != NS; j++, s++) if (s->k && dist8(bx, by, s->x >> 8, s->y >> 8) < 60) { f = ang_to(s->x >> 8, s->y >> 8, bx, by); s->vx = mul6(SX(f), 30); s->vy = mul6(SY(f), 30); if (dist8(bx, by, s->x >> 8, s->y >> 8) < 7) s->k = 0; } }
-      else for (j = (b->t >> 1) & 1; j < NE; j += 2) if (er[j] && !(en[j].flags & (F_BOSS | F_HEAVY)) && dist8(bx, by, ex[j], ey[j]) < 58) { f = ang_to(ex[j], ey[j], bx, by); en[j].x += (i16)SX(f)*10; en[j].y += (i16)SY(f)*10; if (!(b->t & 14)) alien_hit(j, 1, f, H_ALL); }
+      else for (j = (b->t >> 1) & 1; j < NE; j += 2) if (er[j] && !(en[j].flags & (F_BOSS | F_HEAVY)) && dist8(bx, by, ex[j], ey[j]) < 58) { f = ang_to(ex[j], ey[j], bx, by); { u16 u = en[j].x+(i16)SX(f)*10, v = en[j].y+(i16)SY(f)*10; if ((en[j].flags & F_FLY) || !(cm[((u8)(v >> 8) & 0xF0) | ((u8)(u >> 8) >> 4)] & C_WALK)) { en[j].x = u; en[j].y = v; } }      /* not into walls */ if (!(b->t & 14)) alien_hit(j, 1, f, H_ALL); }
       return 0;
   }
   return 0;

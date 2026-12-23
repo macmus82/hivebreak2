@@ -11,7 +11,7 @@ static const i16 runy[2][8] = { { 320,226,0,-226,-320,-226,0,226 }, { 384,272,0,
 /*                       rif bre dra arc lon saw swa fro sin thr sti edg */
 static const u8 w_gap[N_WPN]  = { 6, 28,  3,  5,  1, 12,  8,  3, 40,  8, 12, 22 };
 static const u8 w_heat[N_WPN] = { 9, 44,  6,  5, 60,  8,  0,  6, 40,  5, 26, 40 };
-static const u8 w_dmg[N_WPN]  = { 4,  5,  1,  3, 14,  9, 16,  1, 34,  3, 24, 16 };
+static const u8 w_dmg[N_WPN]  = { 4,  5,  1,  4, 14,  8, 14,  1, 46,  3, 20, 18 };
 
 FN void load(u8 i) { mi = i; memcpy(&M, pl+i, sizeof M); }
 FN void store(void) { memcpy(pl+mi, &M, sizeof M); }
@@ -94,7 +94,7 @@ FN void fire(void) {
     case W_DRAGON: b = shoot_b(B_FLAME, gx, gy, g+(rnd() & 7)-3, 46, 16+M.mk*2, dmg); if (b) b->hits = 9; if (!(M.trig & 3)) sfx(S_FLAME); break;
     case W_FROST: b = shoot_b(B_FROST, gx, gy, g+(rnd() & 7)-3, 52, 15+M.mk*2, dmg); if (b) b->hits = 9; if (!(M.trig & 3)) sfx(S_FROST); break;
     case W_ARC: for (i = 0, b = bu; i != NB; i++, b++) if (b->k == B_ROD && b->own == mi) { u8 bx = b->x >> 8, by = b->y >> 8; if (dist8(cx, cy, bx, by) > 118) { b->k = 0; fx_new(X_SPARK, bx, by, 6, 0); } else { line(bx, by, cx, cy, dmg+(M.mk), H_ZAP | H_ALL, 4); sfx(S_ZAP); } } break;
-    case W_SAW: if (mine(B_SAW) > (M.mk >> 1)) { M.cool = 2; return; } b = shoot_b(B_SAW, gx, gy, g, 60+M.streak*6, 200, dmg+M.streak*3); b->hits = 5; sfx(S_SAW); break;
+    case W_SAW: if (mine(B_SAW) > (M.mk >> 1)) { M.cool = 2; return; } b = shoot_b(B_SAW, gx, gy, g, 60+M.streak*6, 200, dmg+M.streak*2); b->hits = 5; sfx(S_SAW); break;
     case W_SING: for (i = 0, b = bu; i != NB; i++, b++) if (b->k == B_BALL && b->own == mi) { b->t = 1; M.cool = 14; return; }
       b = shoot_b(B_BALL, gx, gy, g, 22, 110, dmg); sfx(S_BALL); bang(3); break;
     case W_THRESH: i = M.trig >> 3; M.cool = i > 6 ? 2 : 8-i; b = shoot_b(B_TRACE, gx, gy, g+(rnd() & 7)-3, 100, 30, dmg); b->hits = hand; bang(1); M.kick = 1; sfx(S_THRESH); break;
@@ -127,7 +127,7 @@ FN void tag(void) {
 void marine_hurt(u8 i, u8 dmg, u8 from) BANKED {
   marine *q = pl+i;
   if (q->inv || q->act == A_DASH || q->act == A_TAG || q->act >= A_DOWN) return;
-  q->hp = q->hp > dmg ? q->hp-dmg : 0; q->inv = 70; q->px = SX(from) >> 4; q->py = SY(from) >> 4; q->streak = 0; combo = 0; quake(5); flash(6, 5); sfx(S_HURT); stop_t = 4; fx_new(X_GORE, PXH(q), PYH(q)-9, 10, 3); hud_new = 1;
+  q->hp = q->hp > dmg ? q->hp-dmg : 0; q->inv = hard ? 66 : 96; q->px = SX(from) >> 4; q->py = SY(from) >> 4; q->streak = 0; combo = 0; quake(5); flash(6, 5); sfx(S_HURT); stop_t = 4; fx_new(X_GORE, PXH(q), PYH(q)-9, 10, 3); hud_new = 1;
   if (!q->hp) { if (co && i != cur) say(Y_HELP0+i, 250); q->act = A_DOWN; q->t = q->step = 0; q->steer = q->trig = 0; sfx(S_DOWN); }
 }
 

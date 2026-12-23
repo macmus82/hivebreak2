@@ -160,12 +160,17 @@ ARENA = {'boss1': dict(kind='plate', col=((34, 34, 52), (66, 68, 92), (92, 96, 1
     'boss9': dict(kind='flesh', col=((14, 14, 34), (32, 30, 62), (58, 54, 96)), zone=(3, 2, 29, 24), rim=((196, 160, 150), (120, 60, 90), (120, 250, 235)))}
 ARENA['boss10'] = ARENA['boss9']              # the same ground: only the giant's colours differ
 ROOMS = {}
+DOORSTEP = {(1, 7): (0, -1), (1, 8): (0, 1), (12, 7): (0, -1), (12, 8): (0, 1), (6, 1): (-1, 0), (7, 1): (1, 0), (6, 14): (-1, 0), (7, 14): (1, 0)}      # cell: which way to move
 def room(name, area, seed, plan, extra=None, gain=1.25):
     p = [list(r) for r in plan.split()]
     if area != 1:                                   # things right behind the tall south wall couldn't be seen
         for y in range(1, 13):
             for x in range(16):
                 if p[y][x] in 'cfo=L' and p[y+1][x] == '#' and p[y-1][x] == '.' and y > 9: p[y][x], p[y-1][x] = '.', p[y][x]
+    for (y, x), (dy, dx) in DOORSTEP.items():       # nobody may start inside a thing: what stands behind a door moves along the wall
+        if p[y][x] in 'cfo=L~':
+            for k in range(1, 5):
+                if p[y+dy*k][x+dx*k] == '.': p[y+dy*k][x+dx*k], p[y][x] = p[y][x], '.'; break
     ROOMS[name] = (area, [''.join(r) for r in p], seed, extra, gain)
 
 
@@ -274,6 +279,7 @@ def check():
         for x0, y0, x1, y1 in GATES:
             if n == 'boss2' and y1 == 1: continue          # the sea is there
             if not ok[y0:y1, x0:x1].all(): bad.append((n, 'gate', x0, y0))
+        if n not in ARENA and not all(g[c] in '.D' for c in DOORSTEP): bad.append((n, 'something behind a door', [c for c in DOORSTEP if g[c] not in '.D']))
         seen = np.zeros_like(ok); todo = [(13, 7)]
         while todo:
             y, x = todo.pop()

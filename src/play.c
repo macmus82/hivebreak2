@@ -7,7 +7,7 @@ extern u8 spawn_q[16], spawn_n;
 u16 cores, owned, logs; u8 marks[12], diff, depth, prog; u16 secs, skipped, kills; u8 deaths, frac_, gmode; static u8 stage, hint;
 u8 task, gst;
 static u8 order[6], entry, waves, budget, gt, mid_x, mid_y, prize, nk, tl, best;
-#define ROOMS_N 5
+#define ROOMS_N 6
 typedef struct { u8 k[6], cost[1], col[3], song, wea; } area_t;
 static const area_t ar[9] = {
   { { K_MITE, K_HOUND, K_SPITTER, K_RAM, K_HOUND, K_MITE }, { 0 }, { AP_RUST, AP_VIOLET, AP_MOSS }, M_ASH, 1 },
@@ -24,9 +24,10 @@ static const u8 cost[N_KINDS] = { 1,2,3,6,4,3,1,3,2,3,5,2,3,4,3,4,3,5,8,2,0 };
 static const u8 arenas[9] = { ROOM_BOSS1, ROOM_BOSS2, ROOM_BOSS3, ROOM_BOSS4, ROOM_BOSS5, ROOM_BOSS6, ROOM_BOSS7, ROOM_BOSS8, ROOM_BOSS9 };
 static const u8 boss_song[9] = { M_BOSS1, M_BOSS2, M_BOSS1, M_BOSS2, M_BOSS1, M_BOSS2, M_BOSS1, M_BOSS2, M_FINAL };
 enum { O_CLEAR, O_HOLD, O_NEST, O_LINK, O_ELITE, O_BOSS };
-static const u8 plan_[9][ROOMS_N] = { { O_CLEAR, O_CLEAR, O_NEST, O_CLEAR, O_ELITE }, { O_CLEAR, O_HOLD, O_CLEAR, O_NEST, O_ELITE }, { O_HOLD, O_CLEAR, O_LINK, O_CLEAR, O_ELITE },
-  { O_CLEAR, O_NEST, O_HOLD, O_CLEAR, O_ELITE }, { O_NEST, O_CLEAR, O_LINK, O_NEST, O_ELITE }, { O_CLEAR, O_HOLD, O_CLEAR, O_LINK, O_ELITE }, { O_LINK, O_CLEAR, O_HOLD, O_CLEAR, O_ELITE },
-  { O_HOLD, O_CLEAR, O_LINK, O_HOLD, O_ELITE }, { O_CLEAR, O_NEST, O_LINK, O_CLEAR, O_ELITE } };
+static const u8 plan_[9][ROOMS_N] = {
+  { O_CLEAR, O_CLEAR, O_NEST, O_CLEAR, O_HOLD, O_ELITE }, { O_CLEAR, O_HOLD, O_CLEAR, O_NEST, O_LINK, O_ELITE }, { O_HOLD, O_CLEAR, O_LINK, O_CLEAR, O_NEST, O_ELITE },
+  { O_CLEAR, O_NEST, O_HOLD, O_CLEAR, O_LINK, O_ELITE }, { O_NEST, O_CLEAR, O_LINK, O_NEST, O_CLEAR, O_ELITE }, { O_CLEAR, O_HOLD, O_CLEAR, O_LINK, O_NEST, O_ELITE },
+  { O_LINK, O_CLEAR, O_HOLD, O_CLEAR, O_NEST, O_ELITE }, { O_HOLD, O_CLEAR, O_LINK, O_HOLD, O_CLEAR, O_ELITE }, { O_CLEAR, O_NEST, O_LINK, O_CLEAR, O_HOLD, O_ELITE } };
 enum { G_IN, G_FIGHT, G_PRIZE, G_OPEN };
 
 u8 dbg_kind, dbg_pal, dbg_n, dbg_room, dbg_area;            /* tests write here */
@@ -47,8 +48,8 @@ FN void free_near(u8 x, u8 y) {                             /* -> mid_x, mid_y: 
 FN void task_start(void) {
   u8 i; const area_t *a = ar+area-1;
   nk = depth == 0 ? 2 : depth == 1 ? 3 : depth == 2 ? 4 : 6; if (area > 2 && nk < 3) nk = 3;
-  budget = 5+area+depth+(depth >> 1); if (gmode == 1) { budget = 6+stage+(stage >> 1); if (budget > 44) budget = 44; nk = stage > 6 ? 6 : 3+(stage >> 1); } if (diff) budget += budget >> 2; if (co) budget += budget >> 1; waves = depth > 2 ? 3 : 2; prog = 255; tl = 0; gst = G_FIGHT;
-  if (task == O_ELITE) { budget += budget >> 2; waves = 3; }
+  budget = 6+area+depth+(depth >> 1); if (gmode == 1) { budget = 6+stage+(stage >> 1); if (budget > 44) budget = 44; nk = stage > 6 ? 6 : 3+(stage >> 1); } if (diff) budget += budget >> 2; if (co) budget += budget >> 1; waves = depth > 2 ? 4 : 3; prog = 255; tl = 0; gst = G_FIGHT;
+  if (task == O_ELITE) { budget += budget >> 2; waves = 4; }
   if (task == O_NEST) { nest_k[0] = K_MITE; nest_k[1] = a->k[1]; nest_k[2] = a->k[0]; for (i = 0; i != 3; i++) { free_near(i == 0 ? 60 : i == 1 ? 196 : 128, i == 2 ? 54 : 150); alien_new(K_NEST, mid_x, mid_y); } waves = 0; say(Y_NESTS, 150); return; }
   if (task == O_HOLD) { prog = 44; tl = 0; budget = 4+(area >> 1); say(Y_HOLD, 150); wave_in(); return; }
   if (task == O_LINK) { free_near(128, 112); sp_x = mid_x; sp_y = mid_y; sp_r = 38; prog = 0; tl = 0; budget = 4+(area >> 1); say(Y_INSIDE, 150); wave_in(); return; }
@@ -171,7 +172,7 @@ FN u8 one(u8 room, u8 giant) {
   u8 g; hard = diff; if (giant) entry = 2; gate = giant ? 0 : 1 << entry; room_show(room); if (giant) { task = O_BOSS; prize = I_CORES; boss_start(giant-1); } if (lk_why) { say(Y_WAITING, 200); lk_why = 0; } fade_in(); if (giant) { song(boss_song[giant-1]); say(Y_BOSS1+giant-1, 120); }
   g = room_run(); if (g < 4) { prize = sign[g]; entry = (g+2) & 3; } fade_out(); bo_on = 0; weather = 0; return g;
 }
-/* one area: five rooms and the giant. 0: done */
+/* one area: six rooms and the giant. 0: done */
 FN u8 area_run(void) {
   u8 g; hud_init();
   while (1) {
@@ -192,7 +193,7 @@ FN void campaign(u8 again) {
     }
     g = area_run(); again = 0;
     if (g == E_QUIT) { song(0); return; }
-    if (g == E_DEAD) { deaths++; if (!ui_over()) return; back(); heal(9); again = 1; continue; }
+    if (g == E_DEAD) { deaths++; if (!ui_over()) return; back(); heal(9); again = 1; if (depth == ROOMS_N || (diff && area > 1)) { ui_armoury(0); fit(); keep(); } continue; }      /* other weapons may do better */
     heal(9); if (++area < 10) continue;
     g = 0; for (log = 0; log != 9; log++) if (logs & (1 << log)) g++;
     song(0); if (logs & 256) ui_log(9); if (g == 9) { ui_story(13, 14); } else ui_story(12, 12);
