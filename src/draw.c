@@ -58,6 +58,8 @@ FN void signs_show(void) {
     if (k == I_CRATE) twin(y, x-4, T_CRATE, 3); else spr(y, x, it_t[k], it_a[k]);
   }
 }
+/* where something will come down */
+FN void marks_show(void) { u8 i, x, y; for (i = tick & 1; i < 6; i += 2) if (mk_t[i] && (mk_t[i] < 14 || (mk_t[i] & 8))) { x = mk_x[i]-shx+4; y = mk_y[i]-shy+8; if ((u8)(x+8) < 180 && y < 160) twin(y, x-4, T_RING, 3); } }
 /* a ring on the floor to stand in */
 FN void ring_show(void) { u8 i, a = (tick >> 1)+(tick & 1 ? 4 : 0), x, y; for (i = 0; i != 8; i++, a += 8) { x = sp_x+mul6(SX(a), sp_r)-shx+4; y = sp_y+mul6(SY(a), sp_r-(sp_r >> 2))-shy+8; if ((u8)(x+8) < 180 && y < 160) spr(y, x, T_DOTS, prog & 1 ? 3 : 4); } }
 /* rain, ash, sparks: they come last, so they give way when there is no room */
@@ -77,7 +79,7 @@ FN void target_show(void) {
 FN void camera(void) {
   marine *m = pl+cur; i16 tx = (i16)PXH(m)-80+(SX(m->gun) >> 2), ty = (i16)PYH(m)-70+(SY(m->gun) >> 2); i8 d;
   if (bo_on) {                                            /* with a giant about, both have to be seen */
-    u8 q = (bo_sx << 3)+72; tx = ((i16)PXH(m)+q)/2-80; if (tx < (i16)PXH(m)-140) tx = (i16)PXH(m)-140; if (tx > (i16)PXH(m)-20) tx = (i16)PXH(m)-20; ty = (i16)PYH(m)-114; if (ty < (bo_sy << 3)-8) ty = (bo_sy << 3)-8; if (ty > (i16)PYH(m)-30) ty = (i16)PYH(m)-30;
+    u8 q = bx; tx = ((i16)PXH(m)+q)/2-80; if (tx < (i16)PXH(m)-140) tx = (i16)PXH(m)-140; if (tx > (i16)PXH(m)-20) tx = (i16)PXH(m)-20; ty = (i16)PYH(m)-114; if (ty < (bo_sy << 3)-8) ty = (bo_sy << 3)-8; if (ty > (i16)PYH(m)-30) ty = (i16)PYH(m)-30;
   }
   if (tx < 0) tx = 0; if (tx > 96) tx = 96; if (ty < 0) ty = 0; if (ty > 96) ty = 96;
   d = (i8)((u8)tx-camx); camx += d > 7 ? (d >> 3) : d < -7 ? -((-d) >> 3) : (tick & 3) ? 0 : d > 0 ? 1 : d < 0 ? -1 : 0;
@@ -92,7 +94,7 @@ void draw(void) BANKED {
   marine_show(cur); if (co) marine_show(cur^1);
   if (!(tick & 1)) target_show();
   shot_t = tick & 4 ? T_ACID0 : T_ACID1; fire_t = tick & 8 ? T_FLAME0 : T_FLAME1; shots_draw();
-  aliens_draw(); bullets_show(); bullets_draw(); if (it_n) items_show(); if (gate_open) signs_show(); if (sp_r) ring_show(); helpers_show(); fx_draw(); if (big_n) fx_show();
+  aliens_draw(); bullets_show(); bullets_draw(); if (it_n) items_show(); if (gate_open) signs_show(); if (sp_r) ring_show(); if (mk_n) marks_show(); helpers_show(); fx_draw(); if (big_n) fx_show();
   if (tick & 1) target_show(); if (spent() < 120) weather_show();
 }
 

@@ -146,12 +146,12 @@ u8 spent(void); u8 see(u8 x0, u8 y0, u8 x1, u8 y1);                          /* 
 u8 cell_get(u8 n); void cell_free(u8 c, u8 n);
 
 /* ---------------------------------------------------------------- the room */
-extern u8 camx, camy, room_bank, light_st, light_t, shake, gate, area, hard, slow_t, stop_t;
+extern u8 camx, camy, room_bank, light_now, light_st, light_t, shake, gate, area, hard, slow_t, stop_t;
 #define MT 0xD000                                          /* the room's map and its colours live in work RAM bank 2, */
 #define MA 0xD380                                          /* where C variables must not be used */
 #define BMT 0xD700                                         /* ... and 17 rows of map with the giant in them */
 #define BMA 0xDA00
-u8 mt_get(u16 at); void mt_set(u16 o, u8 t, u8 a); void wcopy(u16 from, u16 to, u8 n16); void film_lay(void); extern u8 arena;
+u8 mt_get(u16 at); void mt_set(u16 o, u8 t, u8 a); void wcopy(u16 from, u16 to, u8 n16); void film_lay(void); void film_layr(void); extern u8 arena;
 void room_load(u8 n) BANKED; void room_step(void) BANKED; void gates_set(u8 shut) BANKED; void room_light(u8 st) BANKED; void flash(u8 st, u8 t);
 void prop_hit(u8 c, u8 dmg) BANKED; void splat(u8 x, u8 y) BANKED; void flow_step(void) BANKED;
 extern u8 hitwall, sh_ev, bu_ev, fl_page, fl_go, fl_h, fl_t, rot, shx, shy, shot_t, fire_t; extern u8 __at(0xDC00) fq[256];
@@ -161,6 +161,7 @@ extern u8 __at(0xC430) et[16];        /* reach of the aliens that bite now */ vo
 /* ---------------------------------------------------------------- giants: each picture is laid into the room's map */
 extern u8 bo_on, bo_f, bo_x, bo_y, bo_sf, bo_sx, bo_sy; extern i16 bo_hp, bo_max; extern u8 boss_bar;
 void boss_start(u8 n) BANKED; void boss_step(void) BANKED; void film_step(void) BANKED; void boss_hit(u8 part, u8 dmg, u8 ang, u8 how) BANKED;
+extern u8 mk_n, mk_x[6], mk_y[6], mk_t[6], bx; void mark(u8 x, u8 y, u8 tm, u8 kd) BANKED; void room_alt(void) BANKED;      /* places where something is about to land */
 extern u8 fi_x, fi_r, fi_h, fi_or, fi_b; extern u16 fi_p;
 void fade_out(void) BANKED; void fade_in(void) BANKED;
 void draw(void) BANKED; void boom_reset(void) BANKED; void hud_init(void) BANKED; void hud_step(void) BANKED; void say(u8 n, u8 t) BANKED;            /* a line in the status bar for t frames: the words live in draw.c, in the bank that prints them */

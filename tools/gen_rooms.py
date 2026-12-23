@@ -131,7 +131,8 @@ def build(pk, names=None):
         if n in R.ARENA:                             # the giant's colours, in every light
             import gen_bosses; P = gen_bosses.light(n); b = bytearray(out[n][0])
             for s in range(8): b[0x2300+s*64+24:0x2300+s*64+56] = quant.word(P[s]).astype('<u2').tobytes()
-            F = P[0].copy(); A = np.array(R.ARENA[n]['col'][2])/255; keep = np.abs(F[:2, 2:]-A).max(-1) < .06; F[:2, 2:] = np.where(keep[..., None] | (F[:2, 2:].max(-1) < .2)[..., None], F[:2, 2:], F[:2, 2:]*.35+np.array((1, .86, .74))*.65); F[2:] = F[2:]*.45+np.array((1, .80, .68))*.55; b[0x2C10:0x2C30] = quant.word(F).astype('<u2').tobytes()          # when it is hit
+            F = P[0].copy(); keep = (np.abs(F[:, :, None]-np.array(R.ARENA[n]['col'])[None, None]/255).max(-1) < .07).any(-1) | (F.max(-1) < .2)      # the ground stays as it is
+            b[0x2C10:0x2C30] = quant.word(np.where(keep[..., None], F, F*.4+np.array((1, .83, .70))*.6)).astype('<u2').tobytes()          # when it is hit
             out[n] = (bytes(b), out[n][1])
     for a, l in R.plans.AREA.items(): pk.define(f'ROOMS_{a}', '{'+','.join(str(names.index(n)) for n in l)+'}')
     for i, n in enumerate(names): pk.define('ROOM_'+n.upper(), i); rows.append(pk.add('_room_'+n, out[n][0], 0x4000))

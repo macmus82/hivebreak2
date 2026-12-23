@@ -1160,6 +1160,91 @@ void film_lay(void) __naked NONBANKED {
     ret
   __endasm;
 }
+/* the same from right to left: the giant looks the other way */
+void film_layr(void) __naked NONBANKED {
+  __asm
+    ldh a, (__current_bank)
+    push af
+    ld a, (_fi_h)
+    ldh (0xC0), a
+    ld a, (_fi_or)
+    ld b, a
+    ld a, (_fi_x)
+    ld e, a
+    ld a, (_fi_r)
+    swap a
+    add a, a
+    add a, e
+    ld e, a
+    ld d, #0xD7
+    ld hl, #_fi_p
+    ld a, (hl+)
+    ld h, (hl)
+    ld l, a
+    ld a, (_fi_b)
+    ldh (__current_bank), a
+    ld (#0x2000), a
+    ld a, #2
+    ldh (_SVBK_REG + 0), a
+1$:
+    push de
+2$:
+    ld a, (hl+)
+    cp a, #255
+    jr z, 5$
+    ld c, a
+    ld a, e
+    sub a, c
+    ld e, a
+    ld a, (hl+)
+    ld c, a
+    ldh (0xC1), a
+3$:
+    ld a, (hl+)
+    ld (de), a
+    dec e
+    dec c
+    jr nz, 3$
+    ldh a, (0xC1)
+    ld c, a
+    ld a, e
+    add a, c
+    ld e, a
+    inc d
+    inc d
+    inc d
+4$:
+    ld a, (hl+)
+    or a, b
+    xor a, #0x20
+    ld (de), a
+    dec e
+    dec c
+    jr nz, 4$
+    dec d
+    dec d
+    dec d
+    jr 2$
+5$:
+    pop de
+    ld a, e
+    add a, #32
+    ld e, a
+    jr nc, 6$
+    inc d
+6$:
+    ldh a, (0xC0)
+    dec a
+    ldh (0xC0), a
+    jr nz, 1$
+    inc a
+    ldh (_SVBK_REG + 0), a
+    pop af
+    ldh (__current_bank), a
+    ld (#0x2000), a
+    ret
+  __endasm;
+}
 
 /* sparks, smoke, blood, rings: counts them down and draws them. m: 0 one piece, 1 two, 2 mirrored; 0x80 every other frame,
    0x40 rises, 0x20 another picture near the end, 0x10 flips about */

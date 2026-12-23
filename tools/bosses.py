@@ -19,7 +19,7 @@ def photo(m, mats, w, h, ax, ay, floor, ss=3, sun=(1., .97, 1.08), amb=(.30, .32
     P0 = np.array([[2, 0, GROUND, 0, 0, 0, 0, -30., 400, 400, 30., *np.eye(3).ravel()]]); P = np.vstack([P0, m.arr()]); L = np.array(key, float); L /= np.linalg.norm(L)
     pr, o = shoot(P, w, h, ax, ay, ss=ss, light=L); mid = P[:, 2].astype(int)[np.maximum(pr, 0)]; nl = np.clip(o[..., 0], 0, 1); ao = o[..., 1]; sh = o[..., 2]; N = o[..., 4:7]; V = np.array((0, C(math.radians(50)), S(math.radians(50))))
     H = L+V; H /= np.linalg.norm(H); nh = np.clip(N@H, 0, 1); nv = np.clip(N@V, 0, 1); fl = np.repeat(np.repeat(floor, ss, 0), ss, 1); out = np.zeros(fl.shape)
-    g = (pr >= 0) & (mid == GROUND) | (pr < 0); k = np.where(pr < 0, 1., (.34+.66*sh)*(.25+.75*np.clip(ao*1.15, 0, 1))); out[g] = (fl*k[..., None])[g]
+    g = (pr >= 0) & (mid == GROUND) | (pr < 0); k = np.where(pr < 0, 1., (.34+.66*sh)*(.25+.75*np.clip(ao*1.15, 0, 1))); W_, H_ = w*ss, h*ss; X_ = np.minimum(np.arange(W_), W_-1-np.arange(W_)); Y_ = np.minimum(np.arange(H_), H_-1-np.arange(H_)); k = 1-(1-k)*np.clip(np.minimum(X_[None], Y_[:, None])/(13.*ss), 0, 1); out[g] = (fl*k[..., None])[g]
     for i, x in mats.items():
         q = (pr >= 0) & (mid == i)
         if not q.any(): continue
@@ -30,7 +30,8 @@ def photo(m, mats, w, h, ax, ay, floor, ss=3, sun=(1., .97, 1.08), amb=(.30, .32
         c = x.rgb*(1-x.dirt*.5+x.dirt*1.0*g0)[:, None]*(d[:, None]*np.array(sun)*1.25+np.array(amb)*a*(.6+.4*N[q][:, 2:3])+back*np.array((.10, .16, .34))*a)*(.4+.6*a)+x.spec*(nh[q]**x.gloss*(.3+.7*sh[q]))[:, None]*np.array(sun)+x.rim*((1-nv[q])**3)[:, None]*np.array((.25, .32, .55))*a
         if x.crack: v = np.clip(1-np.abs(grain(p+40, x.scale*2.2)-.5)/x.crack, 0, 1)[:, None]; c = c*(1-v*.85)+(0 if x.vein is None else x.vein*v**2*1.3)
         hot = np.clip((nh[q]*.9+nv[q]*.5-.35), 0, 1)[:, None]; out[q] = c*(1-min(1, x.glow))+x.glow*(x.rgb*np.array((1., .55, .2))*(1-hot)+x.rgb*np.array((1.5, 1.75, 1.6))*hot)
-    return out.reshape(h, ss, w, ss, 3).mean((1, 3))
+    G_ = np.where(g, k, 0.).reshape(h, ss, w, ss).sum((1, 3)); n_ = g.reshape(h, ss, w, ss).sum((1, 3))          # how much light the bare ground gets, and where it is bare
+    return out.reshape(h, ss, w, ss, 3).mean((1, 3)), np.where(n_ > ss*ss*.55, G_/np.maximum(n_, 1), -1.)
 
 def spike(m, mat, a, b, r): m.cap(mat, a, b, r, r*.18)
 
@@ -102,16 +103,25 @@ def film_harrower():
     return F
 #           model, stuffs, film, canvas in tiles (w, h), where the middle of the giant is in it (pixels), its arena
 BOSS = {'harrower': (harrower, HMAT, film_harrower, (20, 15), (72, 60), 'boss1')}
+def others():
+    import giants as G
+    BOSS.update(undertow=(G.undertow, G.UMAT, G.film_undertow, (18, 15), (72, 80), 'boss2'), chaser=(G.chaser, G.CMAT, G.film_chaser, (20, 14), (80, 80), 'boss3'), matron=(G.matron, G.MMAT, G.film_matron, (16, 15), (64, 82), 'boss4'), bloom=(G.bloom, G.BMAT, G.film_bloom, (18, 15), (72, 70), 'boss5'),
+        smelter=(G.smelter, G.SMAT, G.film_smelter, (18, 15), (72, 88), 'boss6'), walker=(G.walker, G.WMAT, G.film_walker, (16, 15), (64, 90), 'boss7'), climber=(G.climber, G.LMAT, G.film_climber, (20, 14), (80, 74), 'boss8'),
+        caller=(G.caller, G.KMAT, G.film_caller, (18, 15), (72, 88), 'boss9'), voice=(G.voice, G.VMAT, G.film_voice, (18, 15), (72, 88), 'boss10'))
 def frame(name, i, floor, ss=3):
     """floor: 16 x 16 x 3, repeated. -> canvas picture (linear), places to hit (x, y, reach)"""
-    fn, mt, fl, (w, h), (ax, ay), _ = BOSS[name]; _, x, y, k = fl()[i]; f = np.tile(floor, (h//2+1, w//2+1, 1))[:h*8, :w*8]; m = fn(**k)
-    return photo(m, mt, w*8, h*8, ax+x, ay+y, f, ss), [(round(ax+x+a*m.sc), round(ay+y+b*m.sc*.766-c*m.sc*.643), round(r*m.sc)) for a, b, c, r in m.parts]
+    if name not in BOSS: others()
+    fn, mt, fl, (w, h), (ax, ay), _ = BOSS[name]; _, x, y, k = fl()[i]; f = np.tile(floor, (h//2+1, w//2+1, 1))[:h*8, :w*8]
+    if k is None: return f, [], np.ones(f.shape[:2])
+    m = fn(**k)
+    pic, gr = photo(m, mt, w*8, h*8, ax+x, ay+y, f, ss); return pic, [(round(ax+x+a*m.sc), round(ay+y+b*m.sc*.766-c*m.sc*.643), round(r*m.sc)) for a, b, c, r in m.parts], gr
 if __name__ == '__main__':
+    others()
     from PIL import Image; from field import tone; from multiprocessing import Pool
     import time; n = sys.argv[2]; F = BOSS[n][2](); sel = [int(a) for a in sys.argv[3:]] or range(len(F)); t = time.time(); fl = np.full((16, 16, 3), (.10, .10, .15)); fl[0] *= .8; fl[:, 0] *= .8
     with Pool(6) as p: L = p.starmap(frame, [(n, i, fl) for i in sel])
     out = []
-    for a, P in L:
+    for a, P, _ in L:
         a = tone(a, 1.25)
         for x, y, r in P if '-p' in sys.argv else []: a[max(y-r, 0):y+r, [max(x-r, 0), x+r-1]] = (1, 1, 0); a[[max(y-r, 0), min(y+r-1, len(a)-1)], max(x-r, 0):x+r] = (1, 1, 0)
         out.append(a)

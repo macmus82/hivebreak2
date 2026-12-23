@@ -5,11 +5,13 @@
 u8 camx, camy, room_bank, light_st, light_t, shake, gate, area, dark, hard, slow_t, stop_t, arena;
 u8 room_n, room_shut, wave_left, wave_t; u8 spawn_q[16], spawn_n, spawn_t;
 static u8 sqx[8], sqy[8], sq_n;                               /* waiting stains: one is made each frame */
-static u8 light_now, light_c, an_n, an_c, an_p, an_t, pr_n, pr_c[24], pr_h[24], brk[8], brk_n, bolt; static u16 cut_t;
+u8 light_now; static u8 light_c, an_n, an_c, an_p, an_t, pr_n, pr_c[24], pr_h[24], brk[8], brk_n, bolt; static u16 cut_t;
 u8 weather, sign[NG], sp_x, sp_y, sp_r, got, it_n, gate_open;
 static const u16 hud_pal[4] = { 0x3187, 0x0C62, 0x1E9F, 0x6FBF };
 
 void room_light(u8 st) BANKED { if (st == light_now) return; light_now = st; copy_far(room_bank, (u8 *)(0x6300+(st << 6)), bgp, 56); memcpy(bgp+56, hud_pal, 8); pal_new |= P_BG; vq_left = vq_left > 20 ? vq_left-20 : 0; }
+
+void room_alt(void) BANKED { room_bank = rooms[ROOM_BOSS10].bank; light_now = 255; }      /* the same ground with the colours of the next giant */
 
 /* ---------------------------------------------------------------- fades: the picture is never changed while it can be seen */
 FN u8 dim(u8 v, u8 k) { return (v*k) >> 3; }

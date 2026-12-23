@@ -20,7 +20,7 @@ static const area_t ar[9] = {
   { { K_HOUND, K_STALKER, K_PRIEST, K_BRUTE, K_BLOOMER, K_LEAPER }, { 0 }, { AP_RUST, AP_ICE, AP_VIOLET }, M_CRADLE, 7 } };
 static const u8 area_rooms[9][6] = { ROOMS_1, ROOMS_2, ROOMS_3, ROOMS_4, ROOMS_5, ROOMS_6, ROOMS_7, ROOMS_8, ROOMS_9 };
 static const u8 cost[N_KINDS] = { 1,2,3,6,4,3,1,3,2,3,5,2,3,4,3,4,3,5,8,2,0 };
-static const u8 arenas[9] = { ROOM_BOSS1, ROOM_BOSS1, ROOM_BOSS1, ROOM_BOSS1, ROOM_BOSS1, ROOM_BOSS1, ROOM_BOSS1, ROOM_BOSS1, ROOM_BOSS1 };
+static const u8 arenas[9] = { ROOM_BOSS1, ROOM_BOSS2, ROOM_BOSS3, ROOM_BOSS4, ROOM_BOSS5, ROOM_BOSS6, ROOM_BOSS7, ROOM_BOSS8, ROOM_BOSS9 };
 static const u8 boss_song[9] = { M_BOSS1, M_BOSS2, M_BOSS1, M_BOSS2, M_BOSS1, M_BOSS2, M_BOSS1, M_BOSS2, M_FINAL };
 enum { O_CLEAR, O_HOLD, O_NEST, O_LINK, O_ELITE, O_BOSS };
 static const u8 plan_[9][ROOMS_N] = { { O_CLEAR, O_CLEAR, O_NEST, O_CLEAR, O_ELITE }, { O_CLEAR, O_HOLD, O_CLEAR, O_NEST, O_ELITE }, { O_HOLD, O_CLEAR, O_LINK, O_CLEAR, O_ELITE },
@@ -136,7 +136,7 @@ FN u8 room_run(void) {
     switch (gst) {
       case G_IN: if (++gt == 26) { if (task == O_BOSS) { gst = G_FIGHT; } else { gates_set(1); sfx(S_GATE); task_start(); } } break;
       case G_FIGHT: if (task_step()) { gst = G_PRIZE; gt = 0; sfx(S_CLEAR); say(Y_CLEAR, 100); prog = 255; } break;
-      case G_PRIZE: if (++gt == 30) { item *q = it; u8 i; for (i = 0; i != NP-1 && q->k; i++) q++; free_near(128, 120); q->k = prize; q->x = mid_x; q->y = mid_y; q->t = 10; q->a = 0; fx_new(X_RING, mid_x, mid_y-6, 14, 0); } if (gt == 60) { if (task == O_BOSS) { gate = 1; sign[0] = I_NONE; } ways(); gst = G_OPEN; } break;
+      case G_PRIZE: if (++gt == 30) { item *q = it; u8 i; for (i = 0; i != NP-1 && q->k; i++) q++; free_near(128, 120); q->k = prize; q->x = mid_x; q->y = mid_y; q->t = 10; q->a = 0; fx_new(X_RING, mid_x, mid_y-6, 14, 0); } if (gt == 60) { if (task == O_BOSS) { gate = area == 2 ? 4 : 1; gate_open = 1; gates_set(0); } else ways(); gst = G_OPEN; } break;
     }
     if (got) take();
     g = leaving(); if (g != 255) return g;
