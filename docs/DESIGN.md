@@ -14,7 +14,8 @@ that is already going quiet. They fight from the crash site to the harbour, ride
 the greenhouses and the foundry, climb Halden's tower, take the orbital cable up, and end it in the Cradle: the thing in
 orbit that has been calling the hive all along.
 
-Two endings: destroy the Cradle, or (all the evidence found, no continues) turn its own signal against every hive.
+Two endings: destroy the Cradle, or, with all nine pieces of evidence found, turn its own song against every hive. Every
+area hides one piece; only one of the ways through leads to it, and its sign is on the gate.
 
 ## The player understands it at a glance
 
@@ -74,41 +75,70 @@ Freeze with Mara, tag, charge with Cole. That is a combo nobody has to read abou
 
 ## Areas
 
-| | Area | What is special | Boss |
-|---|---|---|---|
-| 1 | Crash site | ash storm, lightning, burning wreck | The Harrower, a crab the size of the screen |
-| 2 | Drowned docks | deep water, live cables | The Undertow |
-| 3 | Night line | on the roof of a moving train | The Chaser |
-| 4 | Quarantine | power cuts | The Matron |
-| 5 | Glasshouse | hive plants, spores | The Bloom |
-| 6 | Foundry | molten channels, presses | The Smelter |
-| 7 | Halden tower | machines and guards | Director Hale's walker |
-| 8 | The cable | riding the lift to orbit | The Climber |
-| 9 | The Cradle | the hive's own ship | The Caller, two forms |
+Nine areas, each six rooms and a giant. After every room the ways out show what waits behind them (weapon, cores, health,
+evidence), and the player picks. A room asks for one of five things: clear it, hold out, destroy the nests, stand in the
+ring until the link is made, or beat the strong ones. After a defeat the same room starts again on Easy, the area on Hard,
+and before a second try at a giant the armoury opens, so nobody is stuck with the wrong guns.
+
+| | Area | What is special | Aliens that belong there | Giant |
+|---|---|---|---|---|
+| 1 | Crash site | ash storm, lightning | mites, hounds, spitters | The Harrower: a crab with half the *Morrow* on its back |
+| 2 | Drowned docks | rain, deep water that things come out of | snappers, eels | The Undertow: swims, only its head and arms come up |
+| 3 | Night line | the roof of a moving train, open hatches | wasps, rams, leapers | The Chaser: runs beside the train |
+| 4 | Quarantine | the power goes; only lamps are left | husks, stalkers that are hard to see | The Matron: carries her brood |
+| 5 | Glasshouse | hedges, ponds, flowers that shut | puffers, bloomers | The Bloom: opens to spit, and that is when it can be hurt |
+| 6 | Foundry | molten channels | slags, borers, sappers | The Smelter: a furnace that walks |
+| 7 | Halden tower | guards with shields, drones | guards, shielders, drones | Director Hale's walker |
+| 8 | The cable | the lift, with the sky below the holes | everything that flies | The Climber: hangs on the lift |
+| 9 | The Cradle | the hive's own ship | priests, brutes | The Caller, and what steps out of it |
+
+Every giant shows what it is about to do before it does it, and is open to attack for a moment after it. Stunned giants
+are safe to touch. All twelve weapons can beat all of them; short-armed ones do more to a giant than their numbers say.
+
+## Other ways to play
+
+- **Last Stand**: rooms without end, stronger every time. The best score stays in the cartridge, for each difficulty.
+- **Boss Rush**: all ten giants against the clock.
+- **Link**: the campaign, Last Stand and Boss Rush for two. A game for two has its own place in the cartridge. When the
+  cable is pulled, each console tells its player and goes on alone.
 
 ## Targets against the first game
 
 | | HIVEBREAK | Target | Result |
 |---|---|---|---|
-| ROM | 512 KB, 125 KB used | up to 4 MB | |
-| Marine pictures | about 20 each | 700 or more each: legs and gun point separately, 16 gun directions, 6 running steps | |
-| Marine size and colours | 16x16, 3 colours | 24x32, 6 colours | |
-| Alien pictures | 2 to 4 a kind | 40 or more a kind, 8 directions | |
-| Room art | 16x16 blocks repeated | every room a lit picture of its own, 60 or more | |
-| Light | one fixed set | fire flicker, lightning, explosions that light the room | |
-| Marks of the fight | none | blood and scorch stay on the floor; scenery breaks | |
-| Largest boss | 48x48 of sprites | 128x80 or more, on the background layer, 40 or more steps | |
-| Weapons | 11, all bullets | 12 that move you differently, kept and improved | |
-| Sound | four plain channels | sampled drums, roars, explosions and a suit voice | |
-| Songs | 12 | 18 | |
-| Areas and bosses | 7 and 6 | 9 and 9 | |
-| Campaign, bot on Easy | 20 min | 45 min | |
-| Dropped video writes | about 400 in 70 s | 0 | |
+| ROM | 512 KB, 125 KB used | up to 4 MB | 4 MB, 3.5 MB used |
+| Marine pictures | about 20 each | 700 or more each: legs and gun point separately, 16 gun directions, 6 running steps | 788 each |
+| Marine size and colours | 16x16, 3 colours | 24x32, 6 colours | 24x32, 6 colours |
+| Alien kinds and pictures | 11 kinds, 2 to 4 each | 40 or more a kind, 8 directions | 21 kinds, 56 to 72 each, 1,496 in all |
+| Room art | 16x16 blocks repeated | every room a lit picture of its own, 60 or more | 64 |
+| Light | one fixed set | fire flicker, lightning, explosions that light the room | done, 8 lights a room |
+| Marks of the fight | none | blood and scorch stay on the floor; scenery breaks | done |
+| Largest boss | 48x48 of sprites | 128x80 or more, on the background layer, 40 or more steps | 160x120; 271 steps for ten giants, 20 to 44 each |
+| Weapons | 11, all bullets | 12 that move you differently, kept and improved | 12, three marks each |
+| Sound | four plain channels | sampled drums, roars, explosions and a suit voice | sampled drums, bass and guitar in every song, 15 samples, 12 spoken lines, 62 effects |
+| Songs | 12 | 18 | 19 |
+| Story | 2 endings, few pictures | pictures for every step | 25 pictures, 9 pieces of evidence, 2 endings |
+| Areas and bosses | 7 and 6 | 9 and 9 | 9 and 10 |
+| Campaign, bot on Easy | 20 min | 45 min | 45 to 55 min |
+| Dropped video writes | about 400 in 70 s | 0 | 0 on SameBoy in every test, 0 on the Chromatic's own core |
+
+**Short of the target:** giants have 20 to 44 steps, not 40 or more each; memory in the cartridge was the limit. In the fullest
+fights up to 2 in 100 steps are not drawn (the game itself never slows down for one player; for two on a cable it runs at
+94 to 98 per cent of full speed). Nothing has been tried on a real console or over a real cable yet.
+
+**Holding fire, measured** (`test/styles.sh`, five areas, rifle and breacher, up to the first defeat, 35 rooms):
+
+| How the bot plays | Easy: rooms cleared | Hard |
+|---|---|---|
+| Bursts, dodges, swaps marines | 33 | 17 |
+| Runs about with fire held | 11 | 3 |
+| Stands still with fire held | 1 | 0 |
 
 ## How it works inside
 
 **ROM.** 4 MB, MBC5, bank numbers fit in one byte. Code in the first 32 banks is compiled. Everything else (pictures,
-sound) is written straight into banks by the Python tools and joined to the ROM after linking.
+sound) is written straight into banks by the Python tools and joined to the ROM after linking. Code uses banks 0 to 11,
+art and sound banks 32 to 249.
 
 **Pictures come from the cartridge every frame.** Every figure owns a few tiles in video memory; when its picture
 changes, the new one is copied by the DMA unit during the vertical blank, in the same blank as the sprite table. So a
@@ -125,4 +155,16 @@ it to seven palettes and at most 440 tiles. One room, one bank: tiles, map, colo
 **Sound.** The wave channel plays bass, and samples at 8192 Hz for drums, roars and the suit's voice. The timer runs at
 256 Hz and also paces the link cable.
 
-**Link play** is lockstep: both consoles run the same steps from the same pads and the same random numbers.
+**A step that takes too long is not drawn.** When a step needs more than a frame, the next one starts at once instead of
+waiting for the blank, so no time is lost: at most two steps in a row stay unseen. The list of copies waits with it.
+
+**Memory.** Variables 0xCA00 to 0xCFFF; bank 1 holds the maps, colours, saved game and records; bank 2 the giant's map.
+The build stops when the variables would run into something else.
+
+**Saves.** Every record has two places, a counter and a sum, and the older place is written first; pulling the plug at
+any byte leaves the last good one. Three records: the game for one, the game for two, and the scores.
+
+**Link play** is lockstep: both consoles run the same steps from the same pads and the same random numbers. The console
+that gives the clock sends one byte at 512 Hz. Only 33 byte values mean anything, chosen by `tools/link_codes.py` so that
+no single wrong or lost bit turns one into another that would be believed. After a damaged byte the line stays quiet
+until both are at the start of a byte again. Every eight steps the consoles compare a sum of the game.

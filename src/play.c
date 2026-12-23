@@ -184,7 +184,7 @@ FN u8 area_run(void) {
 }
 FN void campaign(u8 again) {
   u8 g, log;
-  if (again) { deaths = 0; back(); } else { fresh(1 << W_RIFLE | 1 << W_FROST); area = 1; hint = 4; ui_story(0, 3); }
+  if (again) { deaths = 0; back(); } else { fresh(START_GUNS); area = 1; hint = 4; ui_story(0, 3); }
   while (1) {
     if (!again) {
       if (area > 1) { ui_story(area+2, area+2); ui_armoury((logs >> (area-2)) & 1 ? area-1 : 0); fit(); }
@@ -202,7 +202,7 @@ FN void campaign(u8 again) {
 }
 /* rooms without end; every sixth one is a giant */
 FN void stand(void) {
-  u8 g; fresh(1 << W_RIFLE | 1 << W_FROST); hud_init(); entry = 2; prize = I_CRATE; logs = 0x1FF; area = rndn(9)+1; shuffle();
+  u8 g; fresh(START_GUNS); hud_init(); entry = 2; prize = I_CRATE; logs = 0x1FF; area = rndn(9)+1; shuffle();
   while (1) {
     if (stage % 6 == 5) g = one(arenas[area-1], area);
     else { task = stage ? rnd() & 7 : O_CLEAR; if (task > O_ELITE) task = O_CLEAR; if (!(stage % 3)) song(ar[area-1].song); depth = stage < 4 ? stage : 3; say(Y_AREA1+area-1, 90); g = one(area_rooms[area-1][order[stage % 6]], 0); }
@@ -217,7 +217,7 @@ FN void rush(void) {
 }
 void play(void) BANKED {
   u8 m; ui_boot(); wait(3);
-  if (dbg_area | dbg_room | dbg_kind) { fresh(1 << W_RIFLE | 1 << W_FROST); area = dbg_area ? dbg_area : 1; while (1) { entry = 2; prize = area == 1 ? I_CRATE : I_CORES; depth = dbg_room ? ROOMS_N : 0; shuffle(); if (area == 1) for (m = 0; m != 6; m++) order[m] = m; if (!area_run() && ++area > 9) area = 1; heal(9); } }      /* tests start here */
+  if (dbg_area | dbg_room | dbg_kind) { fresh(START_GUNS); area = dbg_area ? dbg_area : 1; while (1) { entry = 2; prize = area == 1 ? I_CRATE : I_CORES; depth = dbg_room ? ROOMS_N : 0; shuffle(); if (area == 1) for (m = 0; m != 6; m++) order[m] = m; if (!area_run() && ++area > 9) area = 1; heal(9); } }      /* tests start here */
   while (1) {
     if (lk_on) link_stop(); ui_home(); m = ui_title(); if (m == M_LINK) { m = ui_link(); if (m == 255) continue; } gmode = m == M_STAND ? 1 : m == M_RUSH ? 2 : 0; if (m == M_CONT || m == M_NEW) campaign(m == M_CONT); else if (gmode == 1) stand(); else if (gmode == 2) rush();
   }

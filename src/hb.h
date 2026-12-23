@@ -72,6 +72,7 @@ u8 cross(u8 i, u8 own, u8 dmg); void cross_age(void); void cross_new(u8 i);
 enum { COLE, MARA };
 enum { A_RUN, A_DASH, A_TAG, A_DOWN, A_OUT };
 enum { W_RIFLE, W_BREACH, W_DRAGON, W_ARC, W_LONG, W_SAW, W_SWARM, W_FROST, W_SING, W_THRESH, W_STICK, W_EDGE, N_WPN };
+#define START_GUNS 0x0081u                                  /* rifle and frost. Not written as shifts: SDCC makes 1 << 7 a negative char and all high bits come on */
 typedef struct {
   u16 x, y; i8 px, py;                                       /* feet, 8.8; push still to be worked off */
   u8 in, act, t, hp, hpmax, inv;                             /* pad; what they are doing, for how long; health; blinking */
