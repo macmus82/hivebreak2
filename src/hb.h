@@ -1,0 +1,142 @@
+#pragma once
+#include <gbdk/platform.h>
+#include <gb/cgb.h>
+#include <gb/isr.h>
+#include <string.h>
+typedef uint8_t u8; typedef int8_t i8; typedef uint16_t u16; typedef int16_t i16; typedef uint32_t u32;
+typedef struct { u8 bank; const u8 *p; } far_t;
+#include "assets.h"
+
+/* ---------------------------------------------------------------- fixed pages (the interrupt and the asm loops like them) */
+extern u8 __at(0xC000) oam[160];
+extern u8 __at(0xC100) vqb[256];      /* picture copies: bank, vram bank, src hi lo, dst hi lo, blocks-1, - */
+extern u8 __at(0xC200) bgp[64];
+extern u8 __at(0xC240) obp[64];
+extern u8 __at(0xC280) hudb[64];      /* two rows of the status bar, 32 apart */
+extern u8 __at(0xC2C0) mqb[64];       /* map changes: lo hi tile attr */
+extern u8 __at(0xC300) cm[256];       /* what each 16x16 cell of the room is */
+extern u8 __at(0xC400) ex[16];        /* aliens as the bullet loop sees them: middle x, middle y, reach */
+extern u8 __at(0xC410) ey[16];
+extern u8 __at(0xC420) er[16];
+#define C_WALK 1                      /* stops legs */
+#define C_SHOT 2                      /* stops bullets */
+#define C_BAD  4                      /* burns, drowns, shocks */
+#define C_PROP 8                      /* breaks when shot */
+#define C_TANK 16                     /* ... and explodes */
+#define C_DOOR 32
+#define C_SLOW 64
+
+/* ---------------------------------------------------------------- video */
+extern volatile u8 ready, frames; extern u8 vq_n, vq_h, vq_left, mq_n, pal_new, hud_new, scx, scy, wy, lcdc_v, late;
+#define P_BG 1
+#define P_OB 2
+void vq(u8 bank, u16 src, u16 dst, u8 n);          /* dst: bit 0 set = vram bank 1 */
+void mq(u16 at, u8 t, u8 a);
+void frame(void);                                  /* show what was prepared, wait for the next frame */
+void wait(u8 n);
+void copy_far(u8 bank, const void *src, void *dst, u16 n);
+u8 peek_far(u8 bank, u16 src);
+extern u8 on;                                      /* sprites used so far */
+void spr(u8 y, u8 x, u8 t, u8 a);
+void fig_draw(u8 y, u8 x);                         /* figure fd_p at a point, tiles from fd_t, fd_a xored in */
+extern u8 *fd_p; extern u8 fd_t, fd_a, fd_bank;
+
+/* ---------------------------------------------------------------- numbers */
+extern u16 rs, vrs;
+u8 rnd(void); u8 vrnd(void); u8 rndn(u8 n);
+u8 ang_to(u8 x0, u8 y0, u8 x1, u8 y1);             /* 0-63, 0 south, clockwise */
+extern const i8 sn64[80];                          /* sine, 64 steps, +-64; cosine 16 further on */
+#define SX(a) (-sn64[(a) & 63])
+#define SY(a) (sn64[((a) & 63)+16])
+u8 dist8(u8 x0, u8 y0, u8 x1, u8 y1);
+i8 mul6(i8 s, u8 k);                               /* s*k/64 */
+#define ABS(a) ((a) < 0 ? -(a) : (a))
+
+/* ---------------------------------------------------------------- pads */
+#define J_A_ 16
+extern u8 pad[2], pad0[2], hit[2], let[2];         /* held, held before, just pressed, just let go; by player */
+extern u8 co, me;                                  /* two consoles; which player this one is */
+
+/* ---------------------------------------------------------------- marines */
+enum { COLE, MARA };
+enum { A_RUN, A_DASH, A_TAG, A_DOWN, A_OUT };
+enum { W_RIFLE, W_BREACH, W_DRAGON, W_ARC, W_LONG, W_SAW, W_SWARM, W_FROST, W_SING, W_THRESH, W_STICK, W_EDGE, N_WPN };
+typedef struct {
+  u16 x, y; i8 px, py;                                       /* feet, 8.8; push still to be worked off */
+  u8 in, act, t, hp, hpmax, inv;                             /* pad; what they are doing, for how long; health; blinking */
+  u8 run, walk, step, gun, a_t, a_dir, steer, tgt, last, gap; /* legs; gun direction 0-63; the A button; targets */
+  u8 wpn, mk, cool, heat, jam, rest, fresh, kick, chg, trig;
+  u8 dcd, scd, ddir, streak;
+} marine;
+extern u8 combo, combo_t; extern u8 mlist[2][24]; extern u16 mshown[2];  /* pieces of the marines' pictures, and which picture */
+extern marine pl[2]; extern u8 cur;                          /* cur: the marine this screen follows */
+#define PXH(m) (((u8 *)&(m)->x)[1])
+#define PYH(m) (((u8 *)&(m)->y)[1])
+
+/* ---------------------------------------------------------------- aliens */
+#define NE 16
+typedef struct {
+  u8 kind, st, t, dir; u16 x, y; i8 vx, vy; i16 hp;          /* speed in sixteenths of a pixel */
+  u8 an, shown, cell, sz, pal, r, flags;
+  u8 flash, stun, burn, cold, shock, a, b, c, tag;
+} alien;
+extern alien en[NE]; extern u8 en_n;
+#define F_PLATE 1                                            /* nothing gets through the front */
+#define F_FLY   2
+#define F_HEAVY 4
+#define F_GHOST 8                                            /* can't be hit now */
+#define F_BOSS  16
+#define F_MACH  32
+
+/* ---------------------------------------------------------------- shots */
+#define NB 16
+enum { B_NONE, B_TRACE, B_PELLET, B_FLAME, B_SAW, B_ROCKET, B_FROST, B_BALL, B_STICK, B_SHARD, B_PATCH, B_ROD };
+typedef struct { u8 k; u16 x, y; i8 vx, vy; u8 t, dmg, own, hits, a, last; } bullet;
+extern bullet bu[NB];
+#define NS 24
+typedef struct { u8 k; u16 x, y; i8 vx, vy; u8 t; } shot;
+extern shot sh[NS]; extern u8 sh_n;
+#define NF 14
+enum { X_NONE, X_MUZ, X_SPARK, X_GORE, X_BIT, X_SMOKE, X_RING, X_ZAP, X_BOOM, X_TEXT, X_STEAM };
+typedef struct { u8 k, x, y, t, a; } effect;
+extern effect fx[NF];
+#define NP 6
+enum { I_NONE, I_MED, I_CORE, I_CRATE, I_LOG };
+typedef struct { u8 k, x, y, t, a; } item;
+extern item it[NP];
+typedef struct { u8 on, x, y, t, a, own; } helper;           /* shield or sentry */
+extern helper hp_[2];
+
+void marines_init(void) BANKED; void marines_step(void) BANKED; void bullets_step(void) BANKED;
+void marine_hurt(u8 i, u8 dmg, u8 from) BANKED;
+void blast(u8 x, u8 y, u8 r, u8 dmg, u8 own) BANKED;         /* an explosion: hurts aliens, breaks things */
+void aliens_step(void) BANKED; void shots_step(void) BANKED;
+u8 alien_new(u8 kind, u8 x, u8 y) BANKED;
+void alien_hit(u8 i, u8 dmg, u8 ang, u8 how) BANKED;         /* how: H_ flags */
+#define H_FIRE 1
+#define H_COLD 2
+#define H_ZAP  4
+#define H_PUSH 8
+#define H_HAND 16
+#define H_BLAST 32
+#define H_SHATTER 64
+#define H_ALL  128                                           /* plates don't help */
+void shoot(u8 k, u8 x, u8 y, u8 ang, u8 v) BANKED;           /* an alien shot */
+u8 fx_new(u8 k, u8 x, u8 y, u8 t, u8 a);
+u8 scan(u8 x, u8 y);                                         /* which alien is at this point, or 255 */
+u8 wall(u8 x, u8 y);                                         /* cell flags */
+u8 see(u8 x0, u8 y0, u8 x1, u8 y1);                          /* nothing solid in between */
+u8 cell_get(u8 n); void cell_free(u8 c, u8 n);
+
+/* ---------------------------------------------------------------- the room */
+extern u8 camx, camy, room_bank, light_st, light_t, shake, gate, area, hard, slow_t, stop_t;
+extern u8 mt[896], ma[896];
+void room_load(u8 n) BANKED; void room_step(void) BANKED; void gates_set(u8 shut) BANKED; void room_light(u8 st) BANKED; void flash(u8 st, u8 t);
+void prop_hit(u8 c, u8 dmg) BANKED; void splat(u8 x, u8 y) BANKED; void flow_step(void) BANKED; extern u8 flow[256];
+void fade_out(void) BANKED; void fade_in(void) BANKED;
+void draw(void) BANKED; void hud_init(void) BANKED; void hud_step(void) BANKED; void say(const char *s, u8 t) BANKED;
+void quake(u8 n);
+
+/* ---------------------------------------------------------------- sound */
+extern volatile u8 smp_n; extern u8 smp_bank; extern const u8 *smp_p; extern u8 smp_done, snd_on;
+void snd_tick(void); void song(u8 n) BANKED; void sfx(u8 n);

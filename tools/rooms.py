@@ -1,0 +1,133 @@
+"""The rooms: a small plan of 16 x 14 cells each, and a painter for each area.
+  #  wall        .  floor       o  solid thing     c  crate (breaks)     f  fuel tank (breaks, burns)
+  ~  the area's danger          =  low thing: stops walking, not shots   L  lamp or fire
+"""
+import sys, math
+import numpy as np
+from scipy.ndimage import gaussian_filter
+from field import Field, tone, noise
+import quant
+C = 16
+
+
+def grid(plan): return np.array([list(r) for r in plan])
+
+
+class Room:
+    def __init__(s, area, plan, seed, doors='NESW', broken=False):
+        s.g = grid(plan); s.f = Field(seed=seed); s.seed = seed; s.doors = doors; s.broken = broken; s.area = area; s.rng = np.random.default_rng(seed*7+1)
+    def at(s, ch): return [(x, y) for y in range(14) for x in range(16) if s.g[y, x] in ch]
+    def mask(s, ch, grow=0., rough=0., scale=6):
+        """soft shape of all cells with these marks"""
+        f = s.f; g = np.isin(s.g, list(ch)).astype(float); pad = f.PAD*f.ss; big = np.kron(g, np.ones((C*f.ss, C*f.ss)))
+        big = np.pad(big, pad, mode='edge'); m = gaussian_filter(big, 3.2*f.ss)
+        if rough: m = m+(f.noise(scale)-.5)*rough
+        return m+grow
+
+
+def ash(r):
+    """crash site: ash dunes at night, wreckage, fires"""
+    f = r.f; n1 = f.noise(46, 5); n2 = f.noise(9, 4); n3 = f.noise(3, 2)
+    base = np.array((92, 92, 112))/255; f.RGB[:] = base*(.62+.5*n1+.22*n2)[..., None]; f.H[:] = n1*5+n2*1.6+n3*.35
+    rip = np.sin((f.y*.9+f.x*.35+n1*26)*.75); f.H += rip*.32*np.clip(n1*2-.7, 0, 1)
+    wall = r.mask('#', rough=.34, scale=15); rock = np.clip((wall-.46)*9, 0, 1); d1, d2, who = f.cells(13)
+    tint = np.random.default_rng(5).random(who.max()+1)[who]
+    f.H = f.H+rock*(12+11*np.clip((wall-.5)*3, 0, 1)+tint*7-np.clip(1.6-(d2-d1), 0, 2)*3); f.RGB += (np.array((74, 70, 84))/255*(.7+.6*tint)[..., None]-f.RGB)*(rock*.9)[..., None]
+    for x, y in r.at('o'):                          # torn hull plates standing in the ash
+        cx, cy = x*C+8, y*C+9; a = r.rng.uniform(-.5, .5); u = (f.x-cx)*math.cos(a)+(f.y-cy)*math.sin(a); v = -(f.x-cx)*math.sin(a)+(f.y-cy)*math.cos(a)
+        m = (np.abs(u) < 8) & (np.abs(v) < 5.5+n2*3); hh = 9+n2*7+np.abs(u)*.4; f.H = np.where(m, hh, f.H); f.paint(m, (150, 156, 170), spec=.5); f.paint(m & (np.abs((u+20) % 5-2.5) < .3), (60, 62, 74), add=-.6)
+        f.paint(m & (v > 2) & (np.abs(u) < 7), (176, 74, 46))
+    for x, y in r.at('='):
+        cx, cy = x*C+8, y*C+8; m = f.disc(cx, cy, 6.5+2*n2); f.paint(m, (70, 72, 86), add=4+n2*3, spec=.3)
+    crates(r); tanks(r)
+    for x, y in r.at('~'):                          # burning debris
+        cx, cy = x*C+8, y*C+8; d = np.hypot(f.x-cx, f.y-cy)+n2*6-3; m = np.clip((8-d)*.8, 0, 1); f.paint(m, (46, 34, 34), add=1.0*n3)
+        q = np.clip((6.6-d)/4, 0, 1)*np.clip(n3*2.4-.5, 0, 1); f.G += q[..., None]*np.array((1.5, .62, .16)); f.lamp(cx, cy, 11, (255, 132, 44), 74, 1.55)
+    for x, y in r.at('L'):
+        cx, cy = x*C+8, y*C+8; f.lamp(cx, cy, 16, (255, 150, 60), 88, 1.5); q = np.clip((4-np.hypot(f.x-cx, f.y-cy)-n3*3)/3, 0, 1); f.G += q[..., None]*np.array((1.8, .8, .2)); f.paint(q > .1, (40, 30, 30), add=1.5)
+    f.sun((-.55, -.35, .62), (120, 150, 235), .62); f.amb = np.array((.17, .18, .31))
+
+
+def wreck(r, x0, y0, x1, y1, w):
+    """a long piece of the ship's body lying across the room (over # cells)"""
+    f = r.f; d, t = f.seg(x0, y0, x1, y1); n = f.noise(7, 3); rad = w*(1-.25*t); m = d < rad; hh = np.sqrt(np.clip(rad*rad-d*d, 0, None))*1.05
+    L = math.hypot(x1-x0, y1-y0); f.H = np.where(m, np.maximum(hh, f.H*.0), f.H); c = (np.abs((t*L) % 13-6.5) < .5); f.paint(m, np.array((168, 172, 184)), spec=.55)
+    f.paint(m & (np.abs(d-rad*.45) < 2.2), (190, 78, 44), spec=.4); f.paint(m & c, (72, 76, 90), add=-.7)
+    hole = m & (n > .60); f.paint(hole, (24, 20, 26)); f.H = np.where(hole, f.H*.35, f.H)
+
+
+def crates(r):
+    f = r.f
+    for x, y in r.at('c'):
+        X, Y = x*C, y*C
+        if r.broken:
+            for i in range(9):
+                a, b = r.rng.uniform(2, 13, 2); m = f.rect(X+a, Y+b, X+a+r.rng.uniform(1.5, 5), Y+b+r.rng.uniform(1, 2.4)); f.paint(m, (120, 96, 58), add=1.4)
+            continue
+        m = f.rect(X+1.2, Y+2.5, X+14.8, Y+15); f.paint(m, (188, 150, 84)); f.H = np.where(m > .5, 10, f.H); e = f.rect(X+3, Y+4.3, X+13, Y+13.2); f.paint(e, (140, 104, 56), add=-1.3)
+        u, v = f.x-X-8, f.y-Y-8.7; f.paint(e*((np.abs(u-v) < 1.2) | (np.abs(u+v) < 1.2)), (190, 154, 90), add=1.1)
+
+
+def tanks(r):
+    f = r.f
+    for x, y in r.at('f'):
+        cx, cy = x*C+8, y*C+9; d = np.hypot(f.x-cx, f.y-cy)
+        if r.broken:
+            f.paint(np.clip((8.5-d-f.noise(5)*4)/2, 0, 1), (22, 20, 24)); f.paint((np.abs(d-5) < .8) & (f.noise(6) > .45), (110, 60, 50), add=2); continue
+        f.paint(d < 6.2, (206, 62, 44), h=13, spec=.6); f.paint(np.abs(d-4.4) < .7, (120, 34, 30), add=-1); f.paint(d < 1.8, (240, 220, 170), add=1.2, spec=.6); f.paint((np.abs(f.x-cx) < 6.2) & (d < 6.4) & (np.abs(f.y-cy-3) < .9), (240, 206, 84))
+
+
+WALK, SHOT, BAD, PROP, TANK, DOOR, SLOW = 1, 2, 4, 8, 16, 32, 64
+KIND = {'#': 3, 'o': 3, 'c': 11, 'f': 27, '~': 4, '=': 1, '.': 0, 'L': 1, 'D': 0}
+GATES = [(7, 0, 9, 1), (15, 6, 16, 8), (7, 13, 9, 14), (0, 6, 1, 8)]          # north, east, south, west
+
+
+def gates(r):
+    """every way out has two posts; shut, red beams run between them"""
+    f = r.f
+    for i, (x0, y0, x1, y1) in enumerate(GATES):
+        X0, Y0, X1, Y1 = x0*C, y0*C, x1*C, y1*C; f.H = np.where(f.rect(X0-1, Y0-(20 if i == 0 else 1), X1+1, Y1+(20 if i == 2 else 1)) > .5, np.minimum(f.H, 2+f.noise(5)), f.H)
+        if i in (0, 2): posts = ((X0+1.5, Y0+9), (X1-1.5, Y0+9)); beams = [((X0+2, Y0+9), (X1-2, Y0+9))]
+        else: posts = ((X0+8, Y0+2.5), (X0+8, Y1-1)); beams = [((X0+8, Y0+3), (X0+8, Y1-1))]
+        for px, py in posts:
+            f.paint(f.rect(px-3, py-3, px+3, py+3), (112, 118, 134), h=15, spec=.5); f.paint(f.rect(px-1.6, py-1.6, px+1.6, py+1.6), (40, 40, 48), add=.6)
+            col = (255, 60, 40) if r.shut else (70, 255, 130)
+            f.paint(f.disc(px, py, 1.5), (30, 30, 30), glow=col); f.lamp(px, py+3, 17, col, 26, .5)
+        if r.shut:
+            for (ax, ay), (bx, by) in beams:
+                d, t = f.seg(ax, ay, bx, by); m = np.clip(1.6-d, 0, 1); f.H = np.where(m > .3, 8.5, f.H); f.paint(m, (90, 10, 10), glow=(255, 70, 50)); f.lamp((ax+bx)/2, (ay+by)/2+2, 9, (255, 50, 36), 34, .9)
+        else:
+            f.paint(np.clip(f.rect(X0+3, Y0+3, X1-3, Y1-3)*(np.sin((f.x+f.y)*.9) > 0)*.35, 0, 1), (220, 200, 90))
+
+
+AREAS = {1: ash}
+
+
+def build(area, plan, seed, extra=None, broken=False, shut=False):
+    r = Room(area, plan, seed, broken=broken); r.shut = shut; AREAS[area](r)
+    if extra: extra(r)
+    gates(r)
+    r.cm = np.array([[KIND[c] for c in row] for row in r.g])
+    for i, (x0, y0, x1, y1) in enumerate(GATES): r.cm[y0:y1, x0:x1] = DOOR | 3
+    return r
+
+
+ROOMS = {}
+def room(name, area, seed, plan, extra=None, gain=1.25): ROOMS[name] = (area, plan.split(), seed, extra, gain)
+
+
+room('ash1', 1, 3, """
+#######..#######
+##o...........##
+#..............#
+#..c........f..#
+#...........c..#
+#...===........#
+.........~......
+................
+#...f..........#
+#..........==..#
+#~.........c...#
+#......L.......#
+##............##
+#######..#######""", lambda r: wreck(r, 40, 22, 118, 40, 15))
