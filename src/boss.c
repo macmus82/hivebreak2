@@ -12,7 +12,7 @@ u8 boss_bar, mk_n, mk_x[6], mk_y[6], mk_t[6]; static u8 mk_k[6];
 typedef struct { u8 b; u16 p; u8 w, h, cx, cy, x0, y0, x1, y1, hp, pain, bite; } giant;      /* bite: parts that don't hurt to touch */
 #define GI(a) ART(FILM_##a), a##_W, a##_H, a##_CX, a##_CY, a##_X0, a##_Y0, a##_X1, a##_Y1
 static const giant gi[10] = { { GI(HARROWER), 106, 130, 1 }, { GI(UNDERTOW), 70, 120, 0 }, { GI(CHASER), 150, 120, 0 }, { GI(MATRON), 125, 130, 0 }, { GI(BLOOM), 130, 140, 1 },
-  { GI(SMELTER), 105, 140, 0 }, { GI(WALKER), 150, 140, 0 }, { GI(CLIMBER), 105, 130, 0 }, { GI(CALLER), 130, 140, 0 }, { GI(VOICE), 130, 130, 0 } };
+  { GI(SMELTER), 105, 140, 0 }, { GI(WALKER), 150, 140, 0 }, { GI(CLIMBER), 94, 130, 0 }, { GI(CALLER), 130, 140, 0 }, { GI(VOICE), 130, 130, 0 } };
 static const giant *G;
 
 /* where the giant can be hit follows the picture that can be seen. While it is stunned it is safe to touch */
@@ -81,7 +81,7 @@ void boss_hit(u8 p, u8 dmg, u8 ang, u8 how) BANKED {
   u8 b, m = pm[p];
   if (st >= B_DIE || st == B_RISE) return;
   if (how & H_BLAST) dmg >>= 1;                                /* a blast reaches several parts at once */
-  if (how & (H_FIRE | H_COLD)) dmg++; else if (how & H_ZAP) dmg += (dmg+1) >> 1;      /* short arms: whoever goes that near a giant is paid for it */
+  if (how & H_COLD) dmg += 3; else if (how & H_FIRE) dmg += 2; else if (how & H_ZAP) dmg += dmg << 1; else if (!(how & (H_BLAST | H_ALL))) dmg += 2;      /* small shots and short arms: plates halve every hit, and whoever goes that near a giant is paid for it (test/ttk.py) */
   if (!m) { if (!(how & H_ALL)) { if (!(tick & 3)) fx_new(X_SPARK, ex[p]-(SX(ang) >> 2), ey[p]-(SY(ang) >> 2), 5, 0); sfx(S_CLINK); return; } dmg >>= 1; }
   else if (m == 1) dmg = (dmg+1) >> 1; else if (m == 3) dmg += dmg >> 1; else if (m == 4) dmg += dmg;
   if (!dmg) dmg = 1; if (m > 1) pain += dmg; if (m == 3) pain += dmg;

@@ -57,6 +57,7 @@ void room_load(u8 n) BANKED {
   vq(room_bank, 0x5C00, 0x9800, 56); frame(); vq(room_bank, 0x5F80, 0x9801, 56); frame();
   SVBK_REG = 2; copy_far(room_bank, (u8 *)0x5C00, (u8 *)MT, 1792); SVBK_REG = 1;
   memset(cm, 3, 256); copy_far(room_bank, (u8 *)0x6500, cm, 224);
+  for (i = 0; i != 16; i++) { cm[i] |= C_WALK; cm[0xD0+i] |= C_WALK; if (i < 14) { cm[i << 4] |= C_WALK; cm[(i << 4)+15] |= C_WALK; } }      /* nobody stands at the very edge, half out of the picture; the gates are opened below */
   for (pr_n = 0, k = 0x6600; pr_n != 24; pr_n++, k += 40) { c = peek_far(room_bank, k); if (c == 255) break; pr_c[pr_n] = c; pr_h[pr_n] = cm[c] & C_TANK ? 5 : 14; }
   for (i = 0; i != 24; i++) sp_o[i] = 0xFFFF;
   sp_i = brk_n = sq_n = 0; dark = 0; cut_t = 420; memset(sign, 0, NG); gate_open = it_n = 0; sp_r = 0; got = 0; wreck = 0; light_now = 255; light_st = light_t = 0; memset((u8 *)0xDA00, 255, 512); fl_page = 0xDA; fl_go = 0; room_shut = 0;

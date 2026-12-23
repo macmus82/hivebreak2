@@ -128,7 +128,7 @@ FN void climber(void) {
       if (r == 1 && i_ == 5) sfx(S_WARN);
       if (r == 1 && i_ == 7) { quake(18); sfx(S_SLAM); burst(bx, by, rage ? 14 : 10, 22, rnd() & 3); near_hit(bx, by, 36, 2); }
       if (r == 2) { if (rage && !side) { side = 1; begin(B_A, l_jump); } else { side = 0; l_rest(); } } break;
-    case B_B: if (r == 1 && (i_ == 2 || i_ == 4 || i_ == 6)) { spray(ex[0], ey[0]+8, rage ? 6 : i_ == 4 ? 3 : 4, 8, 26+i_); sfx(S_SPIT); } if (r == 2) l_rest(); break;
+    case B_B: if (r == 1 && (i_ == 2 || i_ == 4 || i_ == 6)) { spray(ex[0], ey[0]+8, rage ? 6 : i_ == 4 ? 3 : 4, 8, 21+i_); sfx(S_SPIT); } if (r == 2) l_rest(); break;
     case B_C: if (r == 1 && i_ == 1) { sfx(S_EDGE); quake(5); near_hit(bx-28, by+26, 30, 2); near_hit(bx+28, by+26, 30, 2); near_hit(bx, by+22, 24, 2); if (rage) spray(bx, by+16, 5, 8, 36); } if (r == 2) l_rest(); break;
     case B_STUN: if (r == 2) l_rest(); break;
   }

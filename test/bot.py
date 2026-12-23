@@ -4,8 +4,7 @@ from gb import *
 DIR = {(0, 1): 'd', (-1, 1): 'dl', (-1, 0): 'l', (-1, -1): 'ul', (0, -1): 'u', (1, -1): 'ur', (1, 0): 'r', (1, 1): 'dr'}
 
 REACH = [130, 52, 46, 70, 150, 110, 130, 46, 90, 130, 70, 44]       # how near each weapon wants to be
-
-
+B_ROD = 11
 AT = (2, 1, 2, 3, 3, 2, 2, 2, 3, 1, 3, 1)                      # where on the bar each weapon has its mark (rl_at in src/main.c)
 class Bot:
     """style: 'good' bursts, dodges and flanks; 'hold' stands and holds fire while anything lives; 'run' holds fire and runs about.
@@ -42,6 +41,17 @@ class Bot:
         N = [a for a in A if g.get('en', a[0], 'kind') == 21] or A
         if A and (s.quiet > 12 or N is not A or min(math.hypot(a[1]-x, a[2]-y) for a in A) > s.reach): a = min(N, key=lambda a: math.hypot(a[1]-x, a[2]-y)); return (a[1], a[2]+4) if math.hypot(a[1]-x, a[2]-y) > (24 if s.quiet > 90 else min(40, s.reach)) else None
         return None
+    def rod(s, g, i, near):
+        """the arc rod: every press puts it down anew. Plant it close to them, walk away, hold B as long as something stands on the line"""
+        if not getattr(s, 'arc', 0):
+            if g.get('pl', i, 'heat') < 90 and near < 66 and not g.get('pl', i, 'jam'): s.arc = 1; s.miss = 0; return True
+            return False
+        R = [(g.get('bu', k, 'x') >> 8, g.get('bu', k, 'y') >> 8) for k in range(16) if g.get('bu', k, 'k') == B_ROD and g.get('bu', k, 'own') == i]; x, y = g.get('pl', i, 'x') >> 8, (g.get('pl', i, 'y') >> 8)-9; s.miss += 1
+        for a, b in R:
+            n = max(1, (x-a)**2+(y-b)**2)
+            for k, ax, ay in s.aliens(): t = min(1, max(0, ((ax-a)*(x-a)+(ay-b)*(y-b))/n)); s.miss = 0 if math.hypot(a+t*(x-a)-ax, b+t*(y-b)-ay) < g.get('er', k)+2 else s.miss
+        if s.miss > 40 or g.get('pl', i, 'heat') > 235 or g.get('pl', i, 'jam'): s.arc = 0; return False
+        return True
     def trigger(s, g, i, cool):
         """how each weapon wants to be used"""
         w = g.get('pl', i, 'wpn'); near = min((math.hypot(ax-(g.get('pl', i, 'x') >> 8), ay-(g.get('pl', i, 'y') >> 8)+6) for _, ax, ay in s.aliens()), default=99)
@@ -49,7 +59,7 @@ class Bot:
         if w == 6: s.w = (s.w+1) % 44; return s.w > 14                                    # sweep, let go
         if w == 8: s.w = (s.w+1) % 52; return s.w in (1, 2, 3) or s.w in (36, 37, 38)      # throw, burst
         if w == 10: s.w = (s.w+1) % 64; return s.w < 44                                   # stick some, blow them
-        if w == 3: s.w = (s.w+1) % 100; return s.w > 3 and cool                            # a new rod now and then
+        if w == 3: return s.rod(g, i, near)
         if w == 11: s.w = (s.w+1) % 30; return s.w < 3 and near < 60
         if w in (1, 2, 7): return cool and near < s.reach+14
         return cool

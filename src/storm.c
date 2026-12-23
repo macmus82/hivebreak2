@@ -105,8 +105,8 @@ static const layer_t sl[NSTORM][2] = {
   { { 18, 5, 64, 5, 0, 16, L_STEP }, { 26, 3, 20, 0, 0, 28, L_BLUE | L_AIM } },
   { { 5, 1, 0, 2, 0, 38, L_AIM | L_SWAY }, { 40, 8, 64, 3, 0, 20, L_BLUE } },                      /* Hale: a gun that sweeps, and rings */
   { { 6, 1, 0, 3, 0, 38, L_AIM | L_SWAY }, { 36, 9, 64, 5, 0, 20, L_BLUE | L_HOLE } },
-  { { 10, 3, 64, 3, 0, 20, L_ORB }, { 0 } },                                                      /* the Climber: threads from a point that circles */
-  { { 14, 3, 64, 3, 0, 20, L_ORB }, { 14, 3, 64, -3, 0, 20, L_ORB | L_BLUE } },
+  { { 14, 3, 64, 3, 0, 18, L_ORB }, { 0 } },                                                      /* the Climber: threads from a point that circles */
+  { { 19, 3, 64, 3, 0, 18, L_ORB }, { 19, 3, 64, -3, 0, 18, L_ORB | L_BLUE } },
   { { 34, 14, 64, 0, 0, 20, L_HOLE }, { 0 } },                                                    /* the Caller: rings with a way through */
   { { 38, 13, 64, 0, 0, 20, L_HOLE }, { 24, 2, 8, 0, 0, 30, L_BLUE | L_AIM } },
   { { 12, 4, 64, 2, 1, 20, L_SWAY }, { 40, 8, 64, 4, 0, 24, L_BLUE } },                            /* the Voice: all of it */

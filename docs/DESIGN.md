@@ -123,7 +123,8 @@ and before a second try at a giant the armoury opens, so nobody is stuck with th
 | 9 | The Cradle | the hive's own ship | priests, brutes | The Caller, and what steps out of it |
 
 Every giant shows what it is about to do before it does it, and is open to attack for a moment after it. Stunned giants
-are safe to touch. All twelve weapons can beat all of them; short-armed ones do more to a giant than their numbers say.
+are safe to touch. All twelve weapons can beat all of them. Plates halve every hit, which would leave weapons with many small hits next to
+useless, so small shots, cold, fire and lightning do more to a giant than their numbers say.
 
 ## Other ways to play
 
@@ -163,9 +164,9 @@ that show a new step of the game)
 | | Shown | Worst room or storm | Speed of the game |
 |---|---|---|---|
 | Rooms | 99% | 98% | 100% |
-| Storms | 99% | 97% | 100% |
-| Storms with the Skyfire on top | 98% | 96% | 99 to 100% |
-| Two on a cable, all kinds of play (`test/link.py`) | 89 to 97% | | 97 to 100% |
+| Storms | 99% | 98% | 100% |
+| Storms with the Skyfire on top | 99% | 95% | 98 to 100% |
+| Two on a cable, all kinds of play (`test/link.py`) | 90 to 97% | | 98 to 100% |
 
 An earlier version of this page said 98 in 100 for everything. That was wrong: the test left out the steps the game itself had decided not to
 draw. Counted properly that version showed 83% in rooms, 84% in storms and 77% under the Skyfire, at 89 to 99% speed. The next
@@ -217,6 +218,7 @@ clock and starting are one moment that no other interrupt can split.
 
 **Rooms are pictures.** Tools build each room as a height field, light it with coloured lamps and shadows, and reduce
 it to seven palettes and at most 440 tiles. One room, one bank: tiles, map, colours, light states, walls, broken scenery.
+The outermost row and column of every room are solid but for the gates: half out of the picture, neither shots nor bites would find a marine.
 
 **Bosses are film.** A giant walks along a track; each step is a picture of the boss standing in the lit room.
 17 rows of the map are sent at once, enough for the old place and the new one after a step. After a far jump they aren't: then the
