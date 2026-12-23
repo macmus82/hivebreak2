@@ -1,10 +1,10 @@
 #include "hb.h"
+#include "snd.h"
 /* HIVEBREAK 2. This file never leaves the first bank: interrupts, copies, small helpers. */
 u8 __at(0xC000) oam[160]; u8 __at(0xC100) vqb[256]; u8 __at(0xC200) bgp[64]; u8 __at(0xC240) obp[64]; u8 __at(0xC280) hudb[64]; u8 __at(0xC2C0) mqb[64];
 u8 __at(0xC300) cm[256]; u8 __at(0xC400) ex[16]; u8 __at(0xC410) ey[16]; u8 __at(0xC420) er[16];
 volatile u8 ready, frames; u8 vq_n, vq_h, vq_left, mq_n, pal_new, hud_new, hud_go, scx, scy, wy, lcdc_v, late; u8 on;
 u8 *fd_p; u8 fd_t, fd_a, fd_bank; u16 rs, vrs; u8 pad[2], pad0[2], hit[2], let[2]; u8 co, me;
-volatile u8 smp_n; u8 smp_bank; const u8 *smp_p; u8 smp_done, snd_on;
 static u8 save_b;
 void play(void) BANKED;
 
@@ -157,69 +157,9 @@ FN void vbl_isr(void) __naked NONBANKED {
     ret
   __endasm;
 }
-void vbl_tail(void) NONBANKED { if (snd_on) { u8 b = _current_bank; SWITCH_ROM(2); snd_tick(); SWITCH_ROM(b); } }
+void vbl_tail(void) NONBANKED { snd_tick(); }
 
-/* 256 times a second: the next 32 samples for the wave channel (8192 a second) */
-FN void tim_isr(void) __naked NONBANKED {
-  __asm
-    push af
-    ld a, (_smp_n)
-    or a
-    jr z, 9$
-    push hl
-    push bc
-    dec a
-    ld (_smp_n), a
-    jr nz, 1$
-    xor a
-    ldh (_NR30_REG + 0), a
-    inc a
-    ld (_smp_done), a
-    jr 8$
-1$:
-    ld hl, #_smp_p
-    ld a, (hl+)
-    ld h, (hl)
-    ld l, a
-    ld a, (_smp_bank)
-    ld (#0x2000), a
-    ldh a, (_NR51_REG + 0)
-    ld b, a
-    and #0xBB
-    ldh (_NR51_REG + 0), a
-    xor a
-    ldh (_NR30_REG + 0), a
-    ld c, #0x30
-    .rept 16
-    ld a, (hl+)
-    ldh (c), a
-    inc c
-    .endm
-    ld a, #0x80
-    ldh (_NR30_REG + 0), a
-    ld a, #0x20
-    ldh (_NR32_REG + 0), a
-    xor a
-    ldh (_NR33_REG + 0), a
-    ld a, #0x87
-    ldh (_NR34_REG + 0), a
-    ld a, b
-    ldh (_NR51_REG + 0), a
-    ld a, l
-    ld (_smp_p), a
-    ld a, h
-    ld (_smp_p + 1), a
-    ldh a, (__current_bank)
-    ld (#0x2000), a
-8$:
-    pop bc
-    pop hl
-9$:
-    pop af
-    reti
-  __endasm;
-}
-ISR_VECTOR(VECTOR_TIMER, tim_isr)
+
 
 /* ---------------------------------------------------------------- lists for the blank */
 void vq(u8 bank, u16 src, u16 dst, u8 n) NONBANKED {
@@ -396,7 +336,7 @@ void main(void) NONBANKED {
   lcdc_v = 0xE7;                                       /* window map at 9C00, tiles at 8800, tall sprites */
   SCX_REG = SCY_REG = 0; STAT_REG = 0;
   vq_left = 88; TMA_REG = 128; TIMA_REG = 128; TAC_REG = 7;      /* 256 a second in double speed */
-  add_VBL(vbl_isr); set_interrupts(VBL_IFLAG | TIM_IFLAG); LCDC_REG = lcdc_v; enable_interrupts();
+  snd_init(); add_VBL(vbl_isr); set_interrupts(VBL_IFLAG | TIM_IFLAG); LCDC_REG = lcdc_v; enable_interrupts();
   SWITCH_ROM(1);
   play();
 }

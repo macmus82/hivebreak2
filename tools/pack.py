@@ -16,7 +16,7 @@ def cached(name, files, fn, *a):
 
 
 class Pack:
-    def __init__(s): s.banks = [bytearray()]; s.head = []; s.tabs = []; s.use = {}
+    def __init__(s): s.banks = [bytearray()]; s.head = []; s.tabs = []; s.use = {}; s.tail = 0
     def _room(s, n, align):
         """first bank with space"""
         for i, b in enumerate(s.banks):
@@ -40,6 +40,15 @@ class Pack:
             for it in items[k*per:(k+1)*per]: assert len(it) <= size, (name, len(it)); d += bytes(it)+b'\0'*(size-len(it))
             s.banks.append(d)
         s.head.append(f'#define B_{name} {FIRST+b0}'); s.use[name] = s.use.get(name, 0)+size*len(items); return FIRST+b0
+    def long(s, name, data):
+        """a long stretch over banks in a row, starting anywhere (16-byte steps). -> (bank, address)"""
+        n = len(data); s.use[name] = s.use.get(name, 0)+n; b = s.banks[-1]; o = -(-len(b)//16)*16
+        if o >= 0x3000 or s.tail != len(s.banks): s.banks.append(bytearray()); o = 0
+        b = s.banks[-1]; b.extend(b'\0'*(o-len(b))); r = (FIRST+len(s.banks)-1, 0x4000+o)
+        while data:
+            b = s.banks[-1]; k = 0x4000-len(b); b.extend(data[:k]); data = data[k:]
+            if data: s.banks.append(bytearray())
+        s.tail = len(s.banks); return r
     def table(s, name, rows):
         """banks and addresses the program looks things up by"""
         s.head.append(f'extern const far_t {name}[{len(rows)}];'); s.tabs.append(f'const far_t {name}[{len(rows)}] = {{'+','.join(f'{{{b},(const u8*)0x{a:04X}}}' for b, a in rows)+'};')

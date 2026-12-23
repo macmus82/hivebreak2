@@ -148,5 +148,4 @@ void draw(void) BANKED; void hud_init(void) BANKED; void hud_step(void) BANKED; 
 void quake(u8 n);
 
 /* ---------------------------------------------------------------- sound */
-extern volatile u8 smp_n; extern u8 smp_bank; extern const u8 *smp_p; extern u8 smp_done, snd_on;
-void snd_tick(void); void song(u8 n) BANKED; void sfx(u8 n);
+void snd_tick(void);
