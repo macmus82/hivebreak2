@@ -76,6 +76,9 @@ FN void target_show(void) {
 
 FN void camera(void) {
   marine *m = pl+cur; i16 tx = (i16)PXH(m)-80+(SX(m->gun) >> 2), ty = (i16)PYH(m)-70+(SY(m->gun) >> 2); i8 d;
+  if (bo_on) {                                            /* with a giant about, both have to be seen */
+    u8 q = (bo_sx << 3)+72; tx = ((i16)PXH(m)+q)/2-80; if (tx < (i16)PXH(m)-140) tx = (i16)PXH(m)-140; if (tx > (i16)PXH(m)-20) tx = (i16)PXH(m)-20; ty = (i16)PYH(m)-114; if (ty < (bo_sy << 3)-8) ty = (bo_sy << 3)-8; if (ty > (i16)PYH(m)-30) ty = (i16)PYH(m)-30;
+  }
   if (tx < 0) tx = 0; if (tx > 96) tx = 96; if (ty < 0) ty = 0; if (ty > 96) ty = 96;
   d = (i8)((u8)tx-camx); camx += d > 7 ? (d >> 3) : d < -7 ? -((-d) >> 3) : (frames & 3) ? 0 : d > 0 ? 1 : d < 0 ? -1 : 0;
   d = (i8)((u8)ty-camy); camy += d > 7 ? (d >> 3) : d < -7 ? -((-d) >> 3) : (frames & 3) ? 0 : d > 0 ? 1 : d < 0 ? -1 : 0;
@@ -95,7 +98,7 @@ void draw(void) BANKED {
 /* ---------------------------------------------------------------- the status bar */
 #define HT 200                                          /* its tiles */
 static u8 face_now = 255, hud_ph;
-static u8 msg[12], msg_t, last_h, last_c; u8 boss_bar;
+static u8 msg[12], msg_t, last_h, last_c;
 FN u8 glyph(char c) { if (c >= 'A' && c <= 'Z') return HT+1+c-'A'; if (c >= '0' && c <= '9') return HT+27+c-'0'; switch (c) { case '.': return HT+37; case '!': return HT+38; case '-': return HT+39; case '/': return HT+40; case ':': return HT+41; case '\'': return HT+42; } return HT; }
 #define PIP (HT+43)
 #define BAR (HT+45)
@@ -105,7 +108,7 @@ static const char wname[N_WPN][8] = { "RIFLE", "BREACH", "DRAGON", "ARC ROD", "L
 void hud_init(void) BANKED {
   u8 i; for (i = 0; i != 64; i++) hudb[i] = HT;
   if (vq_left < 60) frame(); vq(ART(HUD), 0x8C81, 50); frame(); vq(ART(HUD)+50*16, 0x8FA1, 6); vq(ART(HUDAT), 0x9C01, 4); frame();
-  wy = 128; msg_t = 0; last_h = last_c = 255; hud_new = 1; face_now = 255;
+  hud_go = 1; frame(); wy = 128; msg_t = 0; last_h = last_c = 255; hud_new = 1; face_now = 255;
 }
 void say(const char *s, u8 t) BANKED { u8 i; for (i = 0; i != 12; i++) msg[i] = *s ? glyph(*s++) : HT; msg_t = t; hud_new = 1; }
 FN void num(u8 *p, u8 n) { u8 t = 0; while (n > 9) { n -= 10; t++; } if (t) *p++ = glyph('0')+t; *p = glyph('0')+n; }
@@ -126,6 +129,7 @@ void hud_step(void) BANKED {
   }
   p = hudb+32; *p++ = FACE+2; *p++ = FACE+3; h = o->hp; f = o->act == A_DOWN ? 0 : o->hpmax; for (i = 0; i != 7; i++) *p++ = i >= f ? HT : i < h ? ICON : ICON+1;
   if (msg_t) for (i = 0; i != 11; i++) *p++ = msg[i];
+  else if (boss_bar) { h = boss_bar; for (i = 11; i; i--) { *p++ = h > 3 ? BAR+4 : BAR+h; h = h > 4 ? h-4 : 0; } }
   else { for (i = 11; i; i--) *p++ = HT; if (combo > 1) { hudb[41] = glyph('X'); num(hudb+42, combo); } }
   hud_go = 1;
 }

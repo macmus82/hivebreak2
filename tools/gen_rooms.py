@@ -1,11 +1,11 @@
 """Rooms -> one ROM bank each."""
-import sys
+import inspect, sys
 from multiprocessing import Pool
 import numpy as np
 import rooms as R, quant
 from field import tone
 from pack import cached
-SRC = ['field.py', 'quant.py', 'rooms.py', 'gen_rooms.py']
+SRC = ['field.py', 'quant.py']       # and the room's own plan and painter: see job()
 NT = 432            # tiles a room may use; the rest is for the status bar and marks on the floor
 STATES = [dict(), dict(lamp=.70, glow=.82), dict(lamp=1.25, glow=1.12), dict(sun=1.5, lamp=1.5, amb=(2.6, 2.1, 1.5), glow=1.2, tint=(.16, .09, .02)), dict(sun=4.2, lamp=1., amb=2.4, tint=(.05, .06, .10)),
           dict(sun=.25, lamp=.10, amb=.45, glow=.6), dict(sun=.5, lamp=.6, amb=.7, tint=(.30, .02, .03)), dict(sun=(.5, .8, 1.3), lamp=(.5, .7, 1.), amb=(.8, 1.3, 1.8), glow=.8)]
@@ -15,11 +15,21 @@ DOORS = [(14, 0, 4, 2), (30, 12, 2, 4), (14, 26, 4, 2), (0, 12, 2, 4)]          
 def vram(n): return (n & 255, 8 if n >= 256 else 0)
 
 
+def lay(v, A, amb):
+    """puts the repeating floor into the finished pictures of an arena, in every light"""
+    x0, y0, x1, y1 = [q*8 for q in A['zone']]; t = np.tile(R.deck16(A), (14, 16, 1))
+    for i, s in enumerate(STATES): v[i][y0:y1, x0:x1] = relight(t, i)[y0:y1, x0:x1]
+def relight(c, i):
+    """what a colour of the arena's even light becomes in light i"""
+    if i < 3: return np.asarray(c, float)         # lamps flicker at the edge only
+    s = STATES[i]; g = np.ones(3)*(.45*np.asarray(s.get('sun', 1))+.25*np.asarray(s.get('amb', 1))+.3*np.asarray(s.get('lamp', 1)))+np.asarray(s.get('tint', (0, 0, 0)))*2; return np.clip(c*g**(1/1.35), 0, 1)
 def make(name):
-    area, plan, seed, extra, gain = R.ROOMS[name]
+    area, plan, seed, extra, gain = R.ROOMS[name]; A = R.ARENA.get(name); NP, LIM = (3, 200) if A else (7, NT); vid = (lambda i: i+128 if i < 128 else i+256) if A else (lambda i: i)
     v = {}
     for k in ('open', 'shut', 'broken'):
-        r = R.build(area, plan, seed, extra, broken=k == 'broken', shut=k == 'shut'); r.f.render(); v[k] = [tone(r.f.mix(**s), gain) for s in (STATES if k == 'open' else STATES if k == 'shut' else STATES)]
+        r = R.build(area, plan, seed, extra, broken=k == 'broken', shut=k == 'shut', name=name); r.f.render()
+        v[k] = [tone(r.f.mix(**s), gain) for s in STATES]
+        if A: lay(v[k], A, r.f.amb)
         if k == 'open': g = r.g; cmap = r.cm
     base = v['open']; T = quant.split(base[0]); at = [('open', i) for i in range(896)]
     props = [(x, y) for y in range(14) for x in range(16) if g[y, x] in 'cf']
@@ -49,19 +59,20 @@ def make(name):
                 for a in range(-1, 2): wt[max(y*2+a, 0)*32+x*2:max(y*2+a, 0)*32+x*2+2] = 4
     best = None
     for sd in range(4):                             # a few starts, keep the closest picture
-        PAL, ow = quant.palettes(T, 7, sd, 14, wt); idx = quant.indices(T, PAL, ow, .5); e = (((np.take_along_axis(PAL[ow], idx[..., None], 1)-T)@quant.W)**2).sum((1, 2))@wt
+        PAL, ow = quant.palettes(T, NP, sd, 14, wt); idx = quant.indices(T, PAL, ow, .5); e = (((np.take_along_axis(PAL[ow], idx[..., None], 1)-T)@quant.W)**2).sum((1, 2))@wt
         if best is None or e < best[0]: best = (e, PAL, ow, idx)
-    _, PAL, ow, idx = best; tiles, pick, fx, fy = quant.fold(T, idx, PAL, ow, NT, wt)
+    _, PAL, ow, idx = best; tiles, pick, fx, fy = quant.fold(T, idx, PAL, ow, LIM, wt)
     f = tiles[pick].reshape(-1, 8, 8); f = np.where(fx[:, None, None] == 1, f[:, :, ::-1], f); f = np.where(fy[:, None, None] == 1, f[:, ::-1], f).reshape(-1, 64)
     pals = []                                       # the colours in every light: what those very pixels look like then
     for s in range(8):
         X = np.stack([quant.split(v[k][s]) for k in ('open', 'shut', 'broken')]); K = {'open': 0, 'shut': 1, 'broken': 2}; X = np.stack([X[K[k]][p] for k, p in at]); P = np.zeros((8, 4, 3))
-        for p in range(7):
+        for p in range(NP):
             m = ow == p
             for c in range(4):
                 q = (f[m] == c); P[p, c] = X[m][q].mean(0) if q.any() else PAL[p, c]
         pals.append(P)
     word = lambda P: quant.word(P).astype('<u2').tobytes()
+    pick = np.array([vid(i) for i in range(len(tiles))])[pick]
     ta = [(int(pick[i]) & 255, int(ow[i]) | (8 if pick[i] >= 256 else 0) | int(fx[i]) << 5 | int(fy[i]) << 6) for i in range(len(at))]
     b = bytearray(0x3000); b[0:len(tiles)*16] = quant.enc(tiles)
     b[0x1C00:0x1F80] = bytes(t for t, a in ta[:896]); b[0x1F80:0x2300] = bytes(a for t, a in ta[:896]); b[0x2300:0x2500] = b''.join(word(P) for P in pals)
@@ -73,18 +84,26 @@ def make(name):
     b[o] = 255; o = 0x2A00
     for l in drs:
         for i in l: b[o], b[o+1] = ta[i]; o += 2
-    b[0x2C00] = len(tiles) & 255; b[0x2C01] = len(tiles) >> 8
+    b[0x2C00] = len(tiles) & 255; b[0x2C01] = len(tiles) >> 8; b[0x2C02] = 1 if A else 0
     rgb = quant.join(np.take_along_axis(PAL[ow], f[..., None], 1)[:896], 32)
-    return bytes(b), rgb
+    return (bytes(b), rgb, pals) if A else (bytes(b), rgb)
 
 
-def job(n): return n, cached('room-'+n, SRC, make, n)
+def job(n):
+    a, plan, seed, extra, gain = R.ROOMS[n]; f = R.AREAS[a]; src = [inspect.getsource(q) for q in (f, R.Room, R.crates, R.tanks, R.gates, R.build, R.deck16, make, lay, relight)+tuple(R.USES.get(a, ()))+((extra,) if extra else ())]
+    return n, cached('room-'+n, SRC, make, n, key=repr((src, plan, seed, gain, R.ARENA.get(n), R.KIND, R.GATES, STATES, NT, DOORS)))
 
 
 def build(pk, names=None):
     names = names or list(R.ROOMS)
     with Pool(6) as p: out = dict(p.imap_unordered(job, names))
     rows = []
+    for n in names:
+        if n in R.ARENA:                             # the giant's colours, in every light
+            import gen_bosses; P = gen_bosses.light(n); b = bytearray(out[n][0])
+            for s in range(8): b[0x2300+s*64+24:0x2300+s*64+56] = quant.word(P[s]).astype('<u2').tobytes()
+            F = P[0].copy(); A = np.array(R.ARENA[n]['col'][2])/255; keep = np.abs(F[:2, 2:]-A).max(-1) < .06; F[:2, 2:] = np.where(keep[..., None] | (F[:2, 2:].max(-1) < .2)[..., None], F[:2, 2:], F[:2, 2:]*.35+np.array((1, .86, .74))*.65); F[2:] = F[2:]*.45+np.array((1, .80, .68))*.55; b[0x2C10:0x2C30] = quant.word(F).astype('<u2').tobytes()          # when it is hit
+            out[n] = (bytes(b), out[n][1])
     for i, n in enumerate(names): pk.define('ROOM_'+n.upper(), i); rows.append(pk.add('_room_'+n, out[n][0], 0x4000))
     pk.table('rooms', rows); return out
 

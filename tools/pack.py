@@ -6,9 +6,9 @@ os.makedirs(GEN, exist_ok=True); os.makedirs(CACHE, exist_ok=True)
 FIRST = 32          # code lives below
 
 
-def cached(name, files, fn, *a):
+def cached(name, files, fn, *a, key=''):
     """fn(*a), remembered until one of the files (in tools/) or the arguments change"""
-    h = hashlib.sha1(repr(a).encode())
+    h = hashlib.sha1((repr(a)+key).encode())
     for f in files: h.update(open(os.path.join(ROOT, 'tools', f), 'rb').read())
     p = os.path.join(CACHE, f'{name}-{h.hexdigest()[:16]}.pkl')
     if os.path.exists(p): return pickle.load(open(p, 'rb'))

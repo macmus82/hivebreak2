@@ -991,3 +991,119 @@ void shots_draw(void) __naked NONBANKED {
   __endasm;
 }
 u8 shot_t;
+
+/* ---------------------------------------------------------------- giants: work RAM bank 2 */
+/* copies n16 times 16 bytes inside bank 2 */
+void wcopy(u16 from, u16 to, u8 n16) __naked NONBANKED {
+  from; to; n16;
+  __asm
+    ldhl sp, #2
+    ld a, (hl)
+    ldh (0xC0), a
+    ld h, d
+    ld l, e
+    ld a, #2
+    ldh (_SVBK_REG + 0), a
+1$:
+    .rept 16
+    ld a, (hl+)
+    ld (bc), a
+    inc c
+    .endm
+    jr nz, 2$
+    inc b
+2$:
+    ldh a, (0xC0)
+    dec a
+    ldh (0xC0), a
+    jr nz, 1$
+    ld a, #1
+    ldh (_SVBK_REG + 0), a
+    pop hl
+    inc sp
+    jp (hl)
+  __endasm;
+}
+u8 fi_x, fi_r, fi_h, fi_or, fi_b; u16 fi_p;
+/* lays one picture of a giant over the copied rows. Rows are (skip, count, tiles, colours)..., 255 */
+void film_lay(void) __naked NONBANKED {
+  __asm
+    ldh a, (__current_bank)
+    push af
+    ld a, (_fi_h)
+    ldh (0xC0), a
+    ld a, (_fi_or)
+    ld b, a
+    ld a, (_fi_x)
+    ld e, a
+    ld a, (_fi_r)
+    swap a
+    add a, a
+    add a, e
+    ld e, a
+    ld d, #0xD7
+    ld hl, #_fi_p
+    ld a, (hl+)
+    ld h, (hl)
+    ld l, a
+    ld a, (_fi_b)
+    ldh (__current_bank), a
+    ld (#0x2000), a
+    ld a, #2
+    ldh (_SVBK_REG + 0), a
+1$:
+    push de
+2$:
+    ld a, (hl+)
+    cp a, #255
+    jr z, 5$
+    add a, e
+    ld e, a
+    ld a, (hl+)
+    ld c, a
+    ldh (0xC1), a
+3$:
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    dec c
+    jr nz, 3$
+    ldh a, (0xC1)
+    ld c, a
+    ld a, e
+    sub a, c
+    ld e, a
+    inc d
+    inc d
+    inc d
+4$:
+    ld a, (hl+)
+    or a, b
+    ld (de), a
+    inc e
+    dec c
+    jr nz, 4$
+    dec d
+    dec d
+    dec d
+    jr 2$
+5$:
+    pop de
+    ld a, e
+    add a, #32
+    ld e, a
+    jr nc, 6$
+    inc d
+6$:
+    ldh a, (0xC0)
+    dec a
+    ldh (0xC0), a
+    jr nz, 1$
+    inc a
+    ldh (_SVBK_REG + 0), a
+    pop af
+    ldh (__current_bank), a
+    ld (#0x2000), a
+    ret
+  __endasm;
+}

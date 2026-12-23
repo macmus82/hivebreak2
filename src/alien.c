@@ -48,6 +48,7 @@ FN void die(u8 i, u8 ang) {
 void alien_hit(u8 i, u8 dmg, u8 ang, u8 how) BANKED {
   alien *a = en+i; u8 d, j;
   if (!er[i] || (a->flags & F_GHOST)) return;
+  if (a->flags & F_BOSS) { boss_hit(i, dmg, ang, how); return; }
   if ((a->flags & F_PLATE) && !(how & H_ALL) && !a->stun && a->cold < 91) {
     d = (ang-(a->dir << 3)-32) & 63;
     if (d < 13 || d > 51) { fx_new(X_SPARK, ex[i]-(SX(ang) >> 3), ey[i]-(SY(ang) >> 3), 5, 0); sfx(S_CLINK); return; }
@@ -144,11 +145,11 @@ FN void look(void) {
 }
 #undef e
 void apart(u8 i, u8 j) { alien *a = en+i; i8 sx, sy; if (a->flags & F_HEAVY) return; sx = a->vx; sy = a->vy; j = ang_to(ex[j], ey[j], ex[i], ey[i]); a->vx = SX(j); a->vy = SY(j); alien_go(a); a->vx = sx; a->vy = sy; }
-void bite(u8 i, u8 m) { marine_hurt(m, kd[en[i].kind-1].dmg, ang_to(ex[i], ey[i], PXH(pl+m), PYH(pl+m)-3)); }
+void bite(u8 i, u8 m) { marine_hurt(m, en[i].kind == K_GIANT ? 2 : kd[en[i].kind-1].dmg, ang_to(ex[i], ey[i], PXH(pl+m), PYH(pl+m)-3)); }
 void aliens_step(void) BANKED {
   u8 i; alien *p; marine *q = pl;
   aliens_move();
-  for (ei = frames & 3, p = en+ei; ei < NE; ei += 4, p += 4) if (p->kind) { copy32(p, &E); x = E.x >> 8; y = E.y >> 8; think(); if (E.kind) { look(); copy32(&E, p); } }
+  for (ei = frames & 3, p = en+ei; ei < NE; ei += 4, p += 4) if (p->kind && p->kind != K_GIANT) { copy32(p, &E); x = E.x >> 8; y = E.y >> 8; think(); if (E.kind) { look(); copy32(&E, p); } }
   for (i = 4; i != 8; i += 2, q++) { box[i] = PXH(q); box[i+1] = q->act < A_DOWN && !q->inv ? PYH(q)-3 : 0; }
   aliens_touch();
 }

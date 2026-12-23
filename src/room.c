@@ -2,7 +2,7 @@
 #include "hb.h"
 #include "snd.h"
 /* The room: loading its picture, its light, gates, things that break, stains, the way to the marines, and who comes in. */
-u8 camx, camy, room_bank, light_st, light_t, shake, gate, area, hard, slow_t, stop_t; u8 mt[896], ma[896];
+u8 camx, camy, room_bank, light_st, light_t, shake, gate, area, hard, slow_t, stop_t, arena;
 u8 room_n, room_shut, wave_left, wave_t; u8 spawn_q[16], spawn_n, spawn_t;
 static u8 light_now, light_c, pr_n, pr_c[24], pr_h[24], brk[8], brk_n, boom_q[4], boom_n, boom_t, bolt;
 static const u16 hud_pal[4] = { 0x3187, 0x0C62, 0x1E9F, 0x6FBF };
@@ -33,7 +33,7 @@ FN void tiles_in(u8 bank, u16 src, u16 n, u16 first) {      /* background tiles 
 static const u8 dx_[4] = { 14, 30, 14, 0 }, dy_[4] = { 0, 12, 26, 12 }, dw_[4] = { 4, 2, 4, 2 };       /* the gates' tiles */
 static const u8 dc_[4][2] = { { 0x07, 0x08 }, { 0x6F, 0x7F }, { 0xD7, 0xD8 }, { 0x60, 0x70 } };
 static u8 gate_b[16];
-FN void put(u16 o, u8 t, u8 a) { mt[o] = t; ma[o] = a; mq(0x9800+o, t, a); }
+FN void put(u16 o, u8 t, u8 a) { mt_set(o, t, a); mq(0x9800+o, t, a); }
 FN void gate_put(u8 g, u8 shut) {
   u8 i, x = 0; u16 o = (u16)dy_[g]*32+dx_[g]; const u8 *s = gate_b;
   copy_far(room_bank, (u8 *)(0x6A00+(shut ? 0 : 64)+(g << 4)), gate_b, 16);
@@ -46,9 +46,9 @@ static u8 sp_i; static u16 sp_o[24];                          /* stains: which p
 void room_load(u8 n) BANKED {
   u8 i, c; u16 k; const u8 *p; u8 b0;
   room_n = n; room_bank = rooms[n].bank; vq_left = 0; frame();
-  k = peek_far(room_bank, 0x6C00) | (u16)peek_far(room_bank, 0x6C01) << 8; tiles_in(room_bank, 0x4000, k, 0); frame();
+  k = peek_far(room_bank, 0x6C00) | (u16)peek_far(room_bank, 0x6C01) << 8; arena = peek_far(room_bank, 0x6C02) == 1; if (arena) { tiles_in(room_bank, 0x4000, k > 128 ? 128 : k, 128); if (k > 128) tiles_in(room_bank, 0x4800, k-128, 384); } else tiles_in(room_bank, 0x4000, k, 0); frame();
   vq(room_bank, 0x5C00, 0x9800, 56); frame(); vq(room_bank, 0x5F80, 0x9801, 56); frame();
-  copy_far(room_bank, (u8 *)0x5C00, mt, 896); copy_far(room_bank, (u8 *)0x5F80, ma, 896);
+  SVBK_REG = 2; copy_far(room_bank, (u8 *)0x5C00, (u8 *)MT, 1792); SVBK_REG = 1;
   memset(cm, 3, 256); copy_far(room_bank, (u8 *)0x6500, cm, 224);
   for (pr_n = 0, k = 0x6600; pr_n != 24; pr_n++, k += 40) { c = peek_far(room_bank, k); if (c == 255) break; pr_c[pr_n] = c; pr_h[pr_n] = cm[c] & C_TANK ? 5 : 14; }
   for (i = 0; i != 24; i++) sp_o[i] = 0xFFFF;
@@ -78,12 +78,12 @@ static const u8 blot[8][8] = { { 0,0x18,0x3C,0x7E,0x7E,0x3D,0x18,0 }, { 0x40,0x0
 static u8 sbuf[4][31], sbuf_i;                                /* room for a tile on a 16-byte line in each */
 void splat(u8 x, u8 y) BANKED {
   u8 *d, *s; const u8 *m; u8 i, t, a, v; u16 o, src;
-  if (vq_left < 8 || y > 215 || (cm[(y & 0xF0) | (x >> 4)] & ~C_SLOW)) return;
-  o = ((u16)(y >> 3) << 5) | (x >> 3); t = mt[o]; a = ma[o]; if ((a & 8) && t > 175) return;     /* stained already */
+  if (arena || vq_left < 8 || y > 215 || (cm[(y & 0xF0) | (x >> 4)] & ~C_SLOW)) return;
+  o = ((u16)(y >> 3) << 5) | (x >> 3); t = mt_get(MT+o); a = mt_get(MA+o); if ((a & 8) && t > 175) return;     /* stained already */
   src = 0x4000+((u16)t << 4)+(a & 8 ? 0x1000 : 0);
   sbuf_i = (sbuf_i+1) & 3; s = sbuf[sbuf_i]; d = (u8 *)(((u16)s+15) & 0xFFF0); copy_far(room_bank, (u8 *)src, d, 16);
   m = blot[vrnd() & 7]; for (i = 8, s = d; i; i--) { v = ~*m++; *s++ &= v; *s++ &= v; }
-  if (sp_o[sp_i] != 0xFFFF) { u16 p = sp_o[sp_i]; if ((ma[p] & 8) && mt[p] == 176+sp_i) { u8 ot, oa; ot = peek_far(room_bank, 0x5C00+p); oa = peek_far(room_bank, 0x5F80+p); put(p, ot, oa); } }
+  if (sp_o[sp_i] != 0xFFFF) { u16 p = sp_o[sp_i]; if ((mt_get(MA+p) & 8) && mt_get(MT+p) == 176+sp_i) { u8 ot, oa; ot = peek_far(room_bank, 0x5C00+p); oa = peek_far(room_bank, 0x5F80+p); put(p, ot, oa); } }
   sp_o[sp_i] = o; v = 176+sp_i; vq(room_bank, (u16)d, (0x8800+((u16)(v & 127) << 4)) | 1, 1); put(o, v, (a & 0xF7) | 8);
   if (++sp_i == 24) sp_i = 0;
 }

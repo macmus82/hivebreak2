@@ -103,8 +103,8 @@ def gates(r):
 AREAS = {1: ash}
 
 
-def build(area, plan, seed, extra=None, broken=False, shut=False):
-    r = Room(area, plan, seed, broken=broken); r.shut = shut; AREAS[area](r)
+def build(area, plan, seed, extra=None, broken=False, shut=False, name=''):
+    r = Room(area, plan, seed, broken=broken); r.shut = shut; r.name = name; AREAS[area](r)
     if extra: extra(r)
     gates(r)
     r.cm = np.array([[KIND[c] for c in row] for row in r.g])
@@ -112,6 +112,22 @@ def build(area, plan, seed, extra=None, broken=False, shut=False):
     return r
 
 
+def deck16(A):
+    """a piece of floor that repeats every 16 pixels: arenas have it wherever their giant can stand. Colours as seen, 0..1: gap, plate, bevel"""
+    k = {'plate': ("0000000000000000", "0222222222222221", "0211111111111111", "0210111111110111", "0211111111111111", "0211111111111111", "0211111112111111", "0211111121111111",
+                   "0211111211111111", "0211111111111111", "0211111111112111", "0211111111121111", "0210111111210111", "0211111111111111", "0211111111111111", "0111111111111111")}[A['kind']]
+    return np.array(A['col'], float)[np.array([[int(c) for c in r] for r in k])]/255
+def pad(r):
+    """a landing pad in the ash: steel deck, a striped edge, lamps on posts"""
+    ash(r); f = r.f; x0, y0, x1, y1 = [q*8 for q in ARENA[r.name]['zone']]; e = 7
+    out = f.rect(x0-e, y0-e, x1+e, y1+e) > .5; inn = f.rect(x0, y0, x1, y1) > .5; band = out & ~inn; f.G[out] = 0
+    f.H = np.where(out, 5., f.H); f.paint(band, (70, 72, 84), spec=.3); f.paint(band & (((f.x+f.y) % 12) < 6), (214, 168, 44), spec=.3); f.paint(inn, (70, 74, 92)); f.H = np.where(out & (f.rect(x0-e+1, y0-e+1, x1+e-1, y1+e-1) < .5), 3.6, f.H)
+    for x, y in ((x0-3, y0-2), (x1+3, y0-2), (x0-3, y1+3), (x1+3, y1+3)):
+        f.paint(f.disc(x, y, 4.4), (104, 108, 124), h=17, spec=.6); f.paint(f.disc(x, y, 2.6), (30, 30, 30), glow=(255, 214, 140)); f.lamp(x, y+(7 if y < 100 else -7), 22, (255, 190, 110), 66, 1.25)
+AREAS[11] = pad
+USES = {1: (wreck,), 11: (ash,)}                     # painters that painters use (so a change is noticed)
+#               zone: where the giant can stand, in tiles; col: gap, plate, bevel as seen
+ARENA = {'boss1': dict(kind='plate', col=((34, 34, 52), (66, 68, 92), (92, 96, 124)), zone=(3, 4, 29, 21))}
 ROOMS = {}
 def room(name, area, seed, plan, extra=None, gain=1.25): ROOMS[name] = (area, plan.split(), seed, extra, gain)
 
@@ -131,3 +147,19 @@ room('ash1', 1, 3, """
 #......L.......#
 ##............##
 #######..#######""", lambda r: wreck(r, 40, 22, 118, 40, 15))
+
+room('boss1', 11, 11, """
+#######..#######
+#..............#
+#..............#
+#..............#
+#..............#
+#..............#
+................
+................
+#..............#
+#..............#
+#..............#
+#######..#######
+#######..#######
+#######..#######""")

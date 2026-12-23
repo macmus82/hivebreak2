@@ -16,6 +16,10 @@ const i8 sn64[80] = { 0,6,12,19,24,30,36,41,45,49,53,56,59,61,63,64,64,64,63,61,
    game waits. Interrupts stay on, so the sample player and the cable are never late. */
 FN void vbl_isr(void) __naked NONBANKED {
   __asm
+    ldh a, (_SVBK_REG + 0)
+    push af
+    ld a, #1
+    ldh (_SVBK_REG + 0), a
     ld hl, #_frames
     inc (hl)
     ld a, (_ready)
@@ -84,11 +88,15 @@ FN void vbl_isr(void) __naked NONBANKED {
     ld a, (hl+)
     ldh (_HDMA4_REG + 0), a
     ld a, (hl+)
+    ldh (_SVBK_REG + 0), a
+    ld a, (hl)
     ldh (_HDMA5_REG + 0), a
     inc l
     dec b
     jr nz, 21$
 30$:
+    ld a, #1
+    ldh (_SVBK_REG + 0), a
     ld a, l
     ld (_vq_h), a
     ld a, b
@@ -144,7 +152,10 @@ FN void vbl_isr(void) __naked NONBANKED {
     ld (_ready), a
 90$:
     ei
-    jp _vbl_tail
+    call _vbl_tail
+    pop af
+    ldh (_SVBK_REG + 0), a
+    ret
 80$:                       ; 64 bytes of colour
     ld b, #8
 81$:
@@ -164,7 +175,7 @@ void vbl_tail(void) NONBANKED { snd_tick(); }
 /* ---------------------------------------------------------------- lists for the blank */
 void vq(u8 bank, u16 src, u16 dst, u8 n) NONBANKED {
   u8 *p = vqb+(u8)(vq_h+(vq_n << 3));
-  *p++ = bank; *p++ = dst & 1; *p++ = src >> 8; *p++ = (u8)src; *p++ = (dst >> 8) & 0x1F; *p++ = (u8)dst & 0xF0; *p = n-1;
+  *p++ = bank; *p++ = dst & 1; *p++ = src >> 8; *p++ = (u8)src; *p++ = (dst >> 8) & 0x1F; *p++ = (u8)dst & 0xF0; *p++ = dst & 2 ? 2 : 1; *p = n-1;
   vq_n++; n += 3; vq_left = vq_left > n ? vq_left-n : 0;
 }
 void mq(u16 at, u8 t, u8 a) NONBANKED { u8 *p; if (mq_n >= 16) return; p = mqb+(mq_n << 2); *p++ = (u8)at; *p++ = at >> 8; *p++ = t; *p = a; mq_n++; vq_left = vq_left > 2 ? vq_left-2 : 0; }
@@ -321,10 +332,14 @@ void cell_free(u8 c, u8 n) NONBANKED { while (n) { cells[c] = 0; c++; n--; } }
 void flash(u8 st, u8 t) NONBANKED { light_st = st; light_t = t; }
 void quake(u8 n) NONBANKED { if (shake < n) shake = n; }
 
+/* the room's map, kept in work RAM bank 2. Only registers and the stack may be used while that bank is in */
+u8 mt_get(u16 at) NONBANKED { u8 v; SVBK_REG = 2; v = *(volatile u8 *)at; SVBK_REG = 1; return v; }
+void mt_set(u16 o, u8 t, u8 a) NONBANKED { SVBK_REG = 2; *(volatile u8 *)(MT+o) = t; *(volatile u8 *)(MA+o) = a; SVBK_REG = 1; }
+
 static const u8 dma_code[] = { 0xE0, 0x46, 0x3E, 0x28, 0x3D, 0x20, 0xFD, 0xC9 };
 void main(void) NONBANKED {
   u16 i; u8 *p;
-  disable_interrupts(); DISPLAY_OFF; cpu_fast();
+  disable_interrupts(); DISPLAY_OFF; cpu_fast(); SVBK_REG = 1;
   rs = 0xACE1; vrs = 0x1D2B;
   for (p = (u8 *)0xC000, i = 0x900; i; i--) *p++ = 0;                      /* consoles start with rubbish in here */
   for (p = (u8 *)0xDA00, i = 0x300; i; i--) *p++ = 0;

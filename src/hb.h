@@ -93,6 +93,7 @@ extern alien __at(0xC700) en[NE]; extern u8 en_n;
 #define F_GHOST 8                                            /* can't be hit now */
 #define F_BOSS  16
 #define F_MACH  32
+#define K_GIANT 200                                         /* a part of a giant: only a place to hit */
 
 /* ---------------------------------------------------------------- shots */
 #define NB 16
@@ -136,13 +137,21 @@ u8 cell_get(u8 n); void cell_free(u8 c, u8 n);
 
 /* ---------------------------------------------------------------- the room */
 extern u8 camx, camy, room_bank, light_st, light_t, shake, gate, area, hard, slow_t, stop_t;
-extern u8 mt[896], ma[896];
+#define MT 0xD000                                          /* the room's map and its colours live in work RAM bank 2, */
+#define MA 0xD380                                          /* where C variables must not be used */
+#define BMT 0xD700                                         /* ... and 17 rows of map with the giant in them */
+#define BMA 0xDA00
+u8 mt_get(u16 at); void mt_set(u16 o, u8 t, u8 a); void wcopy(u16 from, u16 to, u8 n16); void film_lay(void); extern u8 arena;
 void room_load(u8 n) BANKED; void room_step(void) BANKED; void gates_set(u8 shut) BANKED; void room_light(u8 st) BANKED; void flash(u8 st, u8 t);
 void prop_hit(u8 c, u8 dmg) BANKED; void splat(u8 x, u8 y) BANKED; void flow_step(void) BANKED;
 extern u8 hitwall, sh_ev, bu_ev, fl_page, fl_go, fl_h, fl_t, rot, shx, shy, shot_t; extern u8 __at(0xDC00) fq[256];
 #define flow ((u8 *)((u16)(fl_page ^ 1) << 8))             /* the finished map: which way to go from each cell */
 void bullets_fly(void); void shots_fly(void); void alien_go(void *e); void aliens_move(void); void aliens_touch(void); void copy32(const void *from, void *to);
 extern u8 __at(0xC430) et[16];        /* reach of the aliens that bite now */ void flow_run(void); void aliens_draw(void); void bullets_draw(void); void shots_draw(void);
+/* ---------------------------------------------------------------- giants: each picture is laid into the room's map */
+extern u8 bo_on, bo_f, bo_x, bo_y, bo_sf, bo_sx, bo_sy; extern i16 bo_hp, bo_max; extern u8 boss_bar;
+void boss_start(u8 n) BANKED; void boss_step(void) BANKED; void film_step(void) BANKED; void boss_hit(u8 part, u8 dmg, u8 ang, u8 how) BANKED;
+extern u8 fi_x, fi_r, fi_h, fi_or, fi_b; extern u16 fi_p;
 void fade_out(void) BANKED; void fade_in(void) BANKED;
 void draw(void) BANKED; void hud_init(void) BANKED; void hud_step(void) BANKED; void say(const char *s, u8 t) BANKED;
 void quake(u8 n);

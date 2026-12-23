@@ -11,6 +11,6 @@ CF="-Wa-l -Wl-m -Wl-j -Isrc -Ibuild/gen -Wf--max-allocs-per-node$N -Wf--opt-code
 for f in src/*.c build/gen/*.c; do o=$O/$(basename "${f%.c}").o
   if [ ! -f "$o" ] || [ "$f" -nt "$o" ] || [ src/hb.h -nt "$o" ] || [ src/snd.h -nt "$o" ]; then $LCC $CF -c -o "$o" "$f" & pids+=($!); fi; done
 for p in "${pids[@]}"; do wait $p || exit 1; done
-$LCC -Wl-m -Wl-j -Wm-yt0x1B -Wm-yo32 -Wm-ya1 -Wm-yC -Wm-yS -Wm-yn"HIVEBREAK2" -Wl-b_DATA=0xc900 -o build/code.gbc $O/*.o
+$LCC -Wl-m -Wl-j -Wm-yt0x1B -Wm-yo32 -Wm-ya1 -Wm-yC -Wm-yS -Wm-yn"HIVEBREAK2" -Wl-b_DATA=0xca00 -Wl-g.STACK=0xca00 -o build/code.gbc $O/*.o
 $PY tools/pack.py build/code.gbc build/hivebreak2.gbc
 if [ "$1" = release ]; then cp build/hivebreak2.gbc dist/Hivebreak2.gbc; fi

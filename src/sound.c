@@ -19,6 +19,10 @@ void tim_isr(void) __naked NONBANKED {
     push bc
     push de
     push hl
+    ldh a, (_SVBK_REG + 0)
+    push af
+    ld a, #1
+    ldh (_SVBK_REG + 0), a
     ld d, #0
     ld hl, #_mtick
     inc (hl)
@@ -129,6 +133,8 @@ void tim_isr(void) __naked NONBANKED {
     ldh a, (__current_bank)
     ld (#0x2000), a
 9$:
+    pop af
+    ldh (_SVBK_REG + 0), a
     pop hl
     pop de
     pop bc
