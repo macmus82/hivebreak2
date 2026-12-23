@@ -181,9 +181,9 @@ FN u8 area_run(void) {
   while (1) {
     if (depth == ROOMS_N) { g = one(arenas[area-1], area); return g < 4 ? 0 : g; }
     task = plan_[area-1][depth]; if (song_now != ar[area-1].song) song(ar[area-1].song); if (!depth) say(Y_AREA1+area-1, 120);
+    if (gmode == 0 && area == 1 && !dbg_area && depth && depth < 4) { hint = 2; hint_i = Y_H5+((depth-1) << 1); }      /* two lines more in each of the next three rooms, also after a break */
     g = one(area_rooms[area-1][order[depth]], 0); if (g > 3) return g;
     depth++; if (!diff || depth == ROOMS_N) keep();
-    if (gmode == 0 && area == 1 && !dbg_area && depth < 4) { hint = 2; hint_i = Y_H5+((depth-1) << 1); }      /* two lines more in each of the next three rooms */
   }
 }
 FN void campaign(u8 again) {
