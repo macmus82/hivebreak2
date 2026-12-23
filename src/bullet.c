@@ -6,14 +6,14 @@ void blast(u8 bx, u8 by, u8 r, u8 dmg, u8 own) BANKED {
   u8 i, j, c; own;
   fx_new(X_BOOM, bx, by, 0, 0); flash(3, 3); quake(5); sfx(S_BOOM); splat(bx, by+6);
   for (i = 0; i != NE; i++) if (er[i] && dist8(bx, by, ex[i], ey[i]) < r+er[i]) alien_hit(i, dmg, ang_to(bx, by, ex[i], ey[i]), H_BLAST | H_PUSH | H_ALL);
-  for (j = 0; j != 9; j++) { c = ((by+4+((j/3)-1)*14) & 0xF0) | (u8)(bx+((j%3)-1)*14) >> 4; if (cm[c] & C_PROP) prop_hit(c, dmg); }
+  by -= 10; for (j = 3; j; j--) { bx -= 14; for (i = 3; i; i--) { c = (by & 0xF0) | (bx >> 4); if (cm[c] & C_PROP) prop_hit(c, dmg); bx += 14; } bx -= 28; by += 14; }
 }
 FN void saw_home(bullet *b) { marine *q = pl+b->own; u8 a = ang_to(b->x >> 8, b->y >> 8, PXH(q), PYH(q)-9); b->vx = mul6(SX(a), 80); b->vy = mul6(SY(a), 80); if (q->act >= A_DOWN) b->k = 0; }
 /* what needs thinking: rockets, saws, balls, stuck charges, burning ground */
 FN u8 spec_b(bullet *b, u8 i) {
   u8 j, c, f, bx = b->x >> 8, by = b->y >> 8, own = b->own;
   switch (b->k) {
-    case B_ROD: if (!(frames & 7) && pl[own].wpn != W_ARC) b->k = 0; return 1;
+    case B_ROD: if (!(tick & 7) && pl[own].wpn != W_ARC) b->k = 0; return 1;
     case B_PATCH:
       if (!--b->t) { b->k = 0; return 1; }
       if (!((b->t+i) & 7)) for (j = 0; j != NE; j++) if (er[j] && (u8)(ex[j]-bx+11) < 22 && (u8)(ey[j]-by+13) < 22 && !(en[j].flags & F_FLY)) alien_hit(j, 1, 0, H_FIRE | H_ALL);
@@ -38,14 +38,14 @@ FN u8 spec_b(bullet *b, u8 i) {
 }
 void bullets_step(void) BANKED {
   u8 i, j, c, f, bx, by, how, ev; bullet *b = bu; u16 n;
-  bullets_fly();
+  bullets_fly(); if (!bu_ev && !bu_sp) return; bu_sp = 0;
   for (i = 0; i != NB; i++, b++) {
     if (!b->k) continue;
-    if (b->k > B_FROST && spec_b(b, i)) continue;
+    if (b->k > B_FROST) { bu_sp = 1; if (spec_b(b, i)) continue; }
     ev = b->ev; if (!ev) { if (b->k == B_SAW) b->last = 255; continue; }
     b->ev = 0; bx = b->x >> 8; by = b->y >> 8;
     if (ev == 1) {                                        /* its time is up */
-      if (b->k == B_FLAME && !(rnd() & 7)) { b->k = B_PATCH; b->t = 130; b->y += 0x500; continue; }
+      if (b->k == B_FLAME && !(rnd() & 7)) { b->k = B_PATCH; bu_sp = 1; b->tile = T_FLAME0; b->at = 3; b->t = 130; b->y += 0x500; continue; }
       if (b->k == B_SAW) { b->t = 3; saw_home(b); continue; }
       if (b->k == B_BALL) blast(bx, by, 34, b->dmg, 0); else if (b->k == B_ROCKET) blast(bx, by, 16, b->dmg, 0);
       b->k = 0; continue;

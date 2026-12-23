@@ -43,7 +43,8 @@ FN bullet *shoot_b(u8 kind, u8 bx, u8 by, u8 ang, u8 v, u8 t, u8 dmg) {
   while (i < NB && b->k) { b++; i++; }
   if (i == NB) { if (kind == B_FLAME || kind == B_FROST) return 0; do { nx = (nx+1) & (NB-1); b = bu+nx; } while ((b->k == B_SAW || b->k == B_BALL || b->k == B_ROD) && ++i < 40); }
   b->k = kind; b->x = (u16)bx << 8; b->y = (u16)by << 8; b->vx = mul6(SX(ang), v); b->vy = mul6(SY(ang), v); b->t = t; b->dmg = dmg; b->own = mi; b->hits = 0; b->a = ang & 63; b->last = 255; b->ev = 0; b->tile = 0;
-  switch (kind) { case B_TRACE: kind = ((ang+2) >> 2) & 15; b->tile = T_TRACE0+way16[kind]; b->at = 3 | flip16[kind]; break; case B_PELLET: b->tile = T_PELLET; b->at = 3; break; case B_STICK: b->tile = T_BOMB; b->at = 3; break; case B_ROD: b->tile = T_ROD; b->at = 4; break; }
+  switch (kind) { case B_TRACE: kind = ((ang+2) >> 2) & 15; b->tile = T_TRACE0+way16[kind]; b->at = 3 | flip16[kind]; break; case B_PELLET: b->tile = T_PELLET; b->at = 3; break; case B_STICK: b->tile = T_BOMB; b->at = 3; break; case B_ROD: b->tile = T_ROD; b->at = 4; break; case B_FLAME: b->tile = T_FLAME0; b->at = 3; break; case B_FROST: b->tile = T_FLAME0; b->at = 4; break; case B_SAW: b->tile = T_SAW; b->at = 4; break; case B_ROCKET: b->tile = T_FLAME0; b->at = 2; break; case B_BALL: b->tile = T_BALL; b->at = 0x14; break; }
+  if (b->k > B_FROST) bu_sp = 1;
   return b;
 }
 
@@ -62,7 +63,8 @@ FN void turn(u8 want, u8 sp) { u8 d = (want-M.gun) & 63; if (!d) return; if (d <
 
 /* ---------------------------------------------------------------- lightning and rails: everything on a line */
 FN u8 line(u8 x0, u8 y0, u8 x1, u8 y1, u8 dmg, u8 how, u8 look) {
-  u8 n = (dist8(x0, y0, x1, y1) >> 3)+1, i, c, a = ang_to(x0, y0, x1, y1), hitn = 0, j = 0; i16 X = (i16)x0 << 5, Y = (i16)y0 << 5, dx = (((i16)x1-x0) << 5)/n, dy = (((i16)y1-y0) << 5)/n; u16 seen = 0;
+  u8 n = dist8(x0, y0, x1, y1), i, c, a = ang_to(x0, y0, x1, y1), hitn = 0, j = 0; i16 X = (i16)x0 << 5, Y = (i16)y0 << 5, dx = ((i16)x1-x0) << 3, dy = ((i16)y1-y0) << 3; u16 seen = 0;
+  if (n > 128) { n = 32; dx >>= 3; dy >>= 3; } else if (n > 64) { n = 16; dx >>= 2; dy >>= 2; } else if (n > 32) { n = 8; dx >>= 1; dy >>= 1; } else n = 4;
   while (n--) {
     X += dx; Y += dy; x0 = X >> 5; y0 = Y >> 5;
     i = scan(x0, y0); if (i != 255 && !(seen & (1 << i))) { seen |= 1 << i; alien_hit(i, dmg, a, how); hitn++; }
@@ -138,7 +140,7 @@ FN void aim(void) {
   if (M.tgt != 255 && (!er[M.tgt] || (en[M.tgt].flags & F_GHOST))) M.tgt = 255;
   if (!hand && trig) {
     if ((h & J_B)) { M.last = M.gap < 50 ? M.last : 255; M.tgt = pick(M.last); }
-    else if ((M.tgt == 255 && !(frames & 3)) || !((frames+mi) & 31)) { if (M.tgt == 255 || !see(cx, cy+7, ex[M.tgt], ey[M.tgt]+4)) M.tgt = pick(255); }
+    else if ((M.tgt == 255 && !(tick & 3)) || !((tick+mi) & 31)) { if (M.tgt == 255 || !see(cx, cy+7, ex[M.tgt], ey[M.tgt]+4)) M.tgt = pick(255); }
     if (M.wpn == W_SWARM && !(M.trig & 7) && M.tgt != 255) { u8 n = 0; for (i = 0; i != NE; i++) if (en[i].tag == mi+1) n++; if (n < 3+M.mk*2) { if (!en[M.tgt].tag) { en[M.tgt].tag = mi+1; sfx(S_LOCK); } M.tgt = pick(M.tgt); } }
     if (M.tgt != 255) { turn(ang_to(cx, cy, ex[M.tgt], ey[M.tgt]), 5); M.last = M.tgt; }
     M.gap = 0;
@@ -182,7 +184,7 @@ FN void dashing(void) {
 FN void marine_step(void) {
   u8 mv, f; i16 vx = 0, vy = 0;
   k = pad[M.in]; h = hit[M.in]; l = let[M.in]; x = PXM; y = PYM; cx = x; cy = y-9;
-  if (M.inv) M.inv--; if (M.scd && !(frames & 3)) M.scd--; if (M.dcd) M.dcd--; if (M.kick) M.kick--;
+  if (M.inv) M.inv--; if (M.scd && !(tick & 3)) M.scd--; if (M.dcd) M.dcd--; if (M.kick) M.kick--;
   if (M.act == A_OUT) return;
   if (M.act == A_DOWN) { if (M.t < 90) M.t++; if (!co && M.t == 50 && pl[mi^1].hp) { marine *o = pl+(mi^1); o->x = M.x; o->y = M.y; o->gun = M.gun; o->in = M.in; M.act = A_OUT; store(); load(mi^1); cur = mi; enter(); sfx(S_TAG); } return; }
   d8 = dpad[k & 15];

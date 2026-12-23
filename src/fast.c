@@ -81,7 +81,7 @@ void bullets_fly(void) __naked NONBANKED {
     ld a, #2
     bit 1, (hl)
     jr nz, 4$
-    ld a, (_frames)
+    ld a, (_tick)
     swap a
     xor a, c
     and a, #0x10
@@ -358,7 +358,7 @@ void aliens_move(void) __naked NONBANKED {
     jr z, 8$
     dec a
     jr z, 2$
-    ld a, (_frames)
+    ld a, (_tick)
     and a, #1
     jr z, 8$
 2$:
@@ -531,7 +531,7 @@ void copy32(const void *from, void *to) __naked NONBANKED {
 void apart(u8 i, u8 j); void bite(u8 i, u8 m);
 void aliens_touch(void) __naked NONBANKED {
   __asm
-    ld a, (_frames)
+    ld a, (_tick)
     add a, #2
     and a, #3
     ld c, a
@@ -544,7 +544,7 @@ void aliens_touch(void) __naked NONBANKED {
     or a
     jr z, 9$
     ld d, a
-    ld a, (_frames)
+    ld a, (_tick)
     srl a
     srl a
     add a, c
@@ -902,6 +902,10 @@ void bullets_draw(void) __naked NONBANKED {
     jr nc, 2$
     ld (de), a
     inc e
+    ldh (0xC7), a
+    ldh a, (0xC5)
+    bit 4, a
+    jr nz, 5$
     ldh a, (0xC6)
     ld (de), a
     inc e
@@ -925,6 +929,47 @@ void bullets_draw(void) __naked NONBANKED {
     srl a
     ld (_on), a
     ret
+5$:                        ; a wide one: two pieces, the second mirrored or the next picture
+    and a, #0xEF
+    ldh (0xC5), a
+    ldh a, (0xC6)
+    sub a, #4
+    ld (de), a
+    inc e
+    ldh a, (0xC4)
+    ld (de), a
+    inc e
+    ldh a, (0xC5)
+    ld (de), a
+    inc e
+    ld a, e
+    cp a, #160
+    jr nc, 2$
+    ldh a, (0xC7)
+    ld (de), a
+    inc e
+    ldh a, (0xC6)
+    add a, #4
+    ld (de), a
+    inc e
+    ldh a, (0xC4)
+    cp a, #120
+    jr nc, 6$
+    add a, #2
+    ld (de), a
+    inc e
+    ldh a, (0xC5)
+    ld (de), a
+    inc e
+    jr 2$
+6$:
+    ld (de), a
+    inc e
+    ldh a, (0xC5)
+    xor a, #0x20
+    ld (de), a
+    inc e
+    jr 2$
   __endasm;
 }
 void shots_draw(void) __naked NONBANKED {
@@ -1104,6 +1149,173 @@ void film_lay(void) __naked NONBANKED {
     pop af
     ldh (__current_bank), a
     ld (#0x2000), a
+    ret
+  __endasm;
+}
+
+/* sparks, smoke, blood, rings: counts them down and draws them. m: 0 one piece, 1 two, 2 mirrored; 0x80 every other frame,
+   0x40 rises, 0x20 another picture near the end, 0x10 flips about */
+void fx_draw(void) __naked NONBANKED {
+  __asm
+    ld a, (_on)
+    add a, a
+    add a, a
+    ld e, a
+    ld d, #0xC0
+    ld hl, #_fx
+    ld b, #14
+1$:
+    ld a, (hl)
+    or a
+    jp z, 9$
+    cp a, #8
+    jp z, 9$
+    push hl
+    inc hl
+    ld a, (_shx)
+    cpl
+    add a, #5
+    add a, (hl)
+    ldh (0xC6), a
+    inc hl
+    ld a, (_shy)
+    cpl
+    add a, #9
+    add a, (hl)
+    ldh (0xC7), a
+    inc hl
+    ld a, (hl)
+    dec a
+    ld (hl), a
+    ld c, a
+    jr nz, 2$
+    pop hl
+    push hl
+    ld (hl), #0
+    jp 8$
+2$:
+    inc hl
+    inc hl
+    inc hl
+    inc hl
+    ld a, (hl)
+    ldh (0xC8), a
+    bit 7, a
+    jr z, 3$
+    bit 0, c
+    jp z, 8$
+    bit 6, a
+    jr z, 3$
+    pop hl
+    push hl
+    inc hl
+    inc hl
+    dec (hl)
+    inc hl
+    inc hl
+    inc hl
+    inc hl
+    inc hl
+3$:
+    dec hl
+    dec hl
+    bit 5, a
+    jr z, 4$
+    ld a, c
+    cp a, #6
+    jr nz, 4$
+    ld a, (hl)
+    add a, #4
+    ld (hl), a
+4$:
+    ld a, (hl+)
+    ldh (0xC4), a
+    ld a, (hl)
+    ldh (0xC5), a
+    ldh a, (0xC6)
+    cp a, #173
+    jr nc, 8$
+    ldh a, (0xC7)
+    cp a, #161
+    jr nc, 8$
+    ld a, e
+    cp a, #160
+    jr nc, 8$
+    ldh a, (0xC8)
+    bit 4, a
+    jr z, 5$
+    bit 0, c
+    jr z, 5$
+    ldh a, (0xC5)
+    xor a, #0x60
+    ldh (0xC5), a
+    ldh a, (0xC8)
+5$:
+    and a, #3
+    ld c, a
+    jr z, 6$
+    ldh a, (0xC6)
+    sub a, #4
+    ldh (0xC6), a
+6$:
+    ldh a, (0xC7)
+    ld (de), a
+    inc e
+    ldh a, (0xC6)
+    ld (de), a
+    inc e
+    ldh a, (0xC4)
+    ld (de), a
+    inc e
+    ldh a, (0xC5)
+    ld (de), a
+    inc e
+    ld a, c
+    or a
+    jr z, 8$
+    ld a, e
+    cp a, #160
+    jr nc, 8$
+    ldh a, (0xC7)
+    ld (de), a
+    inc e
+    ldh a, (0xC6)
+    add a, #8
+    ld (de), a
+    inc e
+    dec c
+    jr nz, 7$
+    ldh a, (0xC4)
+    add a, #2
+    ld (de), a
+    inc e
+    ldh a, (0xC5)
+    ld (de), a
+    inc e
+    jr 8$
+7$:
+    ldh a, (0xC4)
+    ld (de), a
+    inc e
+    ldh a, (0xC5)
+    xor a, #0x20
+    ld (de), a
+    inc e
+8$:
+    pop hl
+9$:
+    ld a, l
+    add a, #8
+    ld l, a
+    jr nc, 10$
+    inc h
+10$:
+    dec b
+    jp nz, 1$
+    ld a, e
+    srl a
+    srl a
+    ld (_on), a
     ret
   __endasm;
 }

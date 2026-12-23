@@ -33,7 +33,7 @@ extern u8 __at(0xC420) er[16];
 #define C_SLOW 64
 
 /* ---------------------------------------------------------------- video */
-extern volatile u8 ready, frames; extern u8 vq_n, vq_h, vq_left, mq_n, pal_new, hud_new, hud_go, scx, scy, wy, lcdc_v, late;
+extern volatile u8 ready, frames; extern u8 tick, vq_n, vq_h, vq_left, mq_n, pal_new, hud_new, hud_go, scx, scy, wy, lcdc_v, late;
 #define P_BG 1
 #define P_OB 2
 void vq(u8 bank, u16 src, u16 dst, u8 n);          /* dst: bit 0 set = vram bank 1 */
@@ -105,7 +105,7 @@ typedef struct { u8 k; u16 x, y; i8 vx, vy; u8 t; } shot;
 extern shot __at(0xC500) sh[NS]; extern u8 __at(0xC5C0) box[8];
 #define NF 14
 enum { X_NONE, X_MUZ, X_SPARK, X_GORE, X_BIT, X_SMOKE, X_RING, X_ZAP, X_BOOM, X_TEXT, X_STEAM };
-typedef struct { u8 k, x, y, t, a; } effect;
+typedef struct { u8 k, x, y, t, a, p, q, m; } effect;               /* p: tile, q: attributes, m: how it is drawn (src/fast.c) */
 extern effect fx[NF];
 #define NP 6
 enum { I_NONE, I_MED, I_CORE, I_CRATE, I_LOG };
@@ -114,6 +114,7 @@ extern item it[NP];
 typedef struct { u8 on, x, y, t, a, own; } helper;           /* shield or sentry */
 extern helper hp_[2];
 
+extern u8 big_n, bu_sp; void fx_draw(void); void fx_clear(void);
 void marines_init(void) BANKED; void marines_step(void) BANKED; void bullets_step(void) BANKED;
 void marine_hurt(u8 i, u8 dmg, u8 from) BANKED;
 void blast(u8 x, u8 y, u8 r, u8 dmg, u8 own) BANKED;         /* an explosion: hurts aliens, breaks things */
@@ -132,7 +133,7 @@ void shoot(u8 k, u8 x, u8 y, u8 ang, u8 v) BANKED;           /* an alien shot */
 u8 fx_new(u8 k, u8 x, u8 y, u8 t, u8 a);
 u8 scan(u8 x, u8 y);                                         /* which alien is at this point, or 255 */
 u8 wall(u8 x, u8 y);                                         /* cell flags */
-u8 see(u8 x0, u8 y0, u8 x1, u8 y1);                          /* nothing solid in between */
+u8 spent(void); u8 see(u8 x0, u8 y0, u8 x1, u8 y1);                          /* nothing solid in between */
 u8 cell_get(u8 n); void cell_free(u8 c, u8 n);
 
 /* ---------------------------------------------------------------- the room */
@@ -153,7 +154,7 @@ extern u8 bo_on, bo_f, bo_x, bo_y, bo_sf, bo_sx, bo_sy; extern i16 bo_hp, bo_max
 void boss_start(u8 n) BANKED; void boss_step(void) BANKED; void film_step(void) BANKED; void boss_hit(u8 part, u8 dmg, u8 ang, u8 how) BANKED;
 extern u8 fi_x, fi_r, fi_h, fi_or, fi_b; extern u16 fi_p;
 void fade_out(void) BANKED; void fade_in(void) BANKED;
-void draw(void) BANKED; void hud_init(void) BANKED; void hud_step(void) BANKED; void say(const char *s, u8 t) BANKED;
+void draw(void) BANKED; void boom_reset(void) BANKED; void hud_init(void) BANKED; void hud_step(void) BANKED; void say(const char *s, u8 t) BANKED;
 void quake(u8 n);
 
 /* ---------------------------------------------------------------- sound */

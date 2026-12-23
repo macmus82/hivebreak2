@@ -3,7 +3,7 @@
 /* HIVEBREAK 2. This file never leaves the first bank: interrupts, copies, small helpers. */
 u8 __at(0xC000) oam[160]; u8 __at(0xC100) vqb[256]; u8 __at(0xC200) bgp[64]; u8 __at(0xC240) obp[64]; u8 __at(0xC280) hudb[64]; u8 __at(0xC2C0) mqb[64];
 u8 __at(0xC300) cm[256]; u8 __at(0xC400) ex[16]; u8 __at(0xC410) ey[16]; u8 __at(0xC420) er[16];
-volatile u8 ready, frames; u8 vq_n, vq_h, vq_left, mq_n, pal_new, hud_new, hud_go, scx, scy, wy, lcdc_v, late; u8 on;
+volatile u8 ready, frames; u8 tick, vq_n, vq_h, vq_left, mq_n, pal_new, hud_new, hud_go, scx, scy, wy, lcdc_v, late; u8 on;
 u8 *fd_p; u8 fd_t, fd_a, fd_bank; u16 rs, vrs; u8 pad[2], pad0[2], hit[2], let[2]; u8 co, me;
 static u8 save_b;
 void play(void) BANKED;
@@ -181,16 +181,17 @@ void vq(u8 bank, u16 src, u16 dst, u8 n) NONBANKED {
 void mq(u16 at, u8 t, u8 a) NONBANKED { u8 *p; if (mq_n >= 16) return; p = mqb+(mq_n << 2); *p++ = (u8)at; *p++ = at >> 8; *p++ = t; *p = a; mq_n++; vq_left = vq_left > 2 ? vq_left-2 : 0; }
 
 FN void pads(void) NONBANKED { u8 k = joypad(); pad0[me] = pad[me]; pad[me] = k; hit[me] = k & ~pad0[me]; let[me] = pad0[me] & ~k; }
+static u8 last_f;
 void frame(void) NONBANKED {
-  static u8 last; u8 *p = oam+(on << 2), f;
+  u8 *p = oam+(on << 2), f;
   while (on < 40) { *p = 0; p += 4; on++; }           /* put the unused ones away */
   on = 0;
   if (hud_go) { hud_go = 0; vq(1, (u16)hudb, 0x9C00, 2); vq(1, (u16)hudb+32, 0x9C20, 2); }
   ready = 1;
   while (ready) { __asm__("halt\nnop"); }
-  vq_h = 0; vq_n = 0; f = frames; late = f-last-1; last = f;
+  vq_h = 0; vq_n = 0; f = frames; late = f-last_f-1; last_f = f;
   vq_left = 88;
-  pads();
+  pads(); tick++;
 }
 void wait(u8 n) NONBANKED { while (n--) frame(); }
 
@@ -313,19 +314,131 @@ u8 scan(u8 x, u8 y) __naked NONBANKED {
     ret
   __endasm;
 }
-u8 see(u8 x0, u8 y0, u8 x1, u8 y1) NONBANKED {        /* walks the line in 2, 4, 8, 16 or 32 steps: no dividing */
-  u8 a = x0 > x1 ? x0-x1 : x1-x0, b = y0 > y1 ? y0-y1 : y1-y0, n = 2, k = 7; i16 x, y, dx, dy;
-  if (a < b) a = b; a >>= 4; while (a) { a >>= 1; n <<= 1; k--; }
-  x = (u16)x0 << 7; y = (u16)y0 << 7; dx = ((i16)x1-x0) << (k-1); dy = ((i16)y1-y0) << (k-1);
-  while (--n) { x += dx; y += dy; if (cm[(u8)(((u8)((u16)y >> 8) << 1) & 0xF0) | (u8)((u8)((u16)x >> 8) >> 3)] & C_SHOT) return 0; }
-  return 1;
+/* A, E: from; on the stack: to. Walks the line in 2 to 32 steps of at most 16 pixels: 1 when nothing solid is in between */
+u8 see(u8 x0, u8 y0, u8 x1, u8 y1) __naked NONBANKED {
+  x0; y0; x1; y1;
+  __asm
+    ld b, a
+    ld d, e
+    ldhl sp, #2
+    ld a, (hl+)
+    ld e, (hl)
+    sub a, b
+    ldh (0xC0), a
+    ld h, a
+    sbc a, a
+    ldh (0xC1), a
+    jr z, 1$
+    ld a, h
+    cpl
+    inc a
+    ld h, a
+1$:
+    ld a, e
+    sub a, d
+    ldh (0xC2), a
+    ld l, a
+    sbc a, a
+    ldh (0xC3), a
+    ld a, l
+    jr z, 2$
+    cpl
+    inc a
+2$:
+    cp a, h
+    jr nc, 3$
+    ld a, h
+3$:
+    swap a
+    and a, #0x0F
+    ld c, #2
+    ld e, #7
+4$:
+    jr z, 5$
+    sla c
+    dec e
+    srl a
+    jr 4$
+5$:
+    dec c
+    ld a, c
+    ldh (0xC7), a
+    ldh a, (0xC2)
+    ld l, a
+    ldh a, (0xC3)
+    ld h, a
+    ld c, e
+6$:
+    add hl, hl
+    dec c
+    jr nz, 6$
+    ld a, l
+    ldh (0xC8), a
+    ld a, h
+    ldh (0xC9), a
+    ldh a, (0xC0)
+    ld l, a
+    ldh a, (0xC1)
+    ld h, a
+7$:
+    add hl, hl
+    dec e
+    jr nz, 7$
+    ld a, b
+    ld b, d
+    ld c, #0x80
+    ld d, h
+    ld e, l
+    ld h, a
+    ld l, c
+8$:
+    add hl, de
+    ldh a, (0xC8)
+    add a, c
+    ld c, a
+    ldh a, (0xC9)
+    adc a, b
+    ld b, a
+    ld a, h
+    swap a
+    xor a, b
+    and a, #0x0F
+    xor a, b
+    push hl
+    ld l, a
+    ld h, #0xC3
+    bit 1, (hl)
+    pop hl
+    jr nz, 9$
+    ldh a, (0xC7)
+    dec a
+    ldh (0xC7), a
+    jr nz, 8$
+    inc a
+    jr 10$
+9$:
+    xor a
+10$:
+    pop hl
+    add sp, #2
+    jp (hl)
+  __endasm;
 }
+/* how much of this frame is gone, in screen lines. Only pictures may depend on it, never the game */
+u8 spent(void) NONBANKED { u8 l; if (frames != last_f) return 255; l = LY_REG; return l > 143 ? l-144 : l+10; }
+u8 big_n, bu_sp;
+static const u8 fx_look[33] = { 0,0,0, T_MUZ,3,2, T_SPARK,3,0, T_GORE0,3,0x21, T_BIT0,3,0x21, T_FLAME1,0,0x80, T_RING,4,2, 0,0,0, 0,0,0, 0,0,0, T_FLAME1,2,0xC0 };
 u8 fx_new(u8 k, u8 x, u8 y, u8 t, u8 a) NONBANKED {
   static u8 nx; u8 i = 0; effect *f = fx;
   while (i < NF && f->k) { f++; i++; }
   if (i == NF) { do { nx = nx+1 == NF ? 0 : nx+1; f = fx+nx; } while (f->k == X_BOOM && ++i < NF+3); if (f->k == X_BOOM) return 255; i = nx; }
-  f->k = k; f->x = x; f->y = y; f->t = t; f->a = a; return i;
+  f->k = k; f->x = x; f->y = y; f->t = t; f->a = a;
+  if (k == X_BOOM) big_n++;
+  else if (k == X_ZAP) { a = ((a+4) >> 3) & 3; f->q = a == 3 ? 0x24 : 4; f->p = a ? a == 2 ? T_ZAP1 : T_BEAM2 : T_ZAP0; f->m = a & 1 ? 0 : 0x10; }
+  else { const u8 *q = fx_look+(k << 1)+k; f->p = *q++; f->q = *q++; f->m = *q; if (k == X_GORE) f->q = a; else if (k == X_STEAM && a) { f->p = T_FLAME0; f->q = 3; } }
+  return i;
 }
+void fx_clear(void) NONBANKED { memset(fx, 0, sizeof(effect)*NF); big_n = 0; }
 static u8 cells[64];                                  /* pieces of video memory for figures that come and go */
 u8 cell_get(u8 n) NONBANKED { u8 i, k = 0; for (i = 0; i != 64; i++) { k = cells[i] ? 0 : k+1; if (k == n) { k = i+1-n; while (n) { cells[i] = 1; i--; n--; } return k; } } return 255; }
 void cell_free(u8 c, u8 n) NONBANKED { while (n) { cells[c] = 0; c++; n--; } }

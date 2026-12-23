@@ -41,7 +41,7 @@ FN void die(u8 i, u8 ang) {
     fx_new(X_GORE, bx, by, 12, a->pal); splat(bx, by+4); splat(bx+(SX(ang) >> 3), by+4+(SY(ang) >> 3)); if (a->sz > Z_M) { splat(bx-9, by+8); splat(bx+9, by); splat(bx, by-6); fx_new(X_GORE, bx-8, by+4, 14, a->pal); fx_new(X_GORE, bx+8, by-4, 16, a->pal); quake(4); }
     sfx(a->sz > Z_M ? S_BIGGORE : S_GORE);
   }
-  if (a->cold > 90) { bullet *b = bu; u8 k = 0; sfx(S_SHATTER); for (n = 0; n != NB && k < 6; n++, b++) if (!b->k) { b->k = B_SHARD; b->x = (u16)bx << 8; b->y = (u16)by << 8; b->vx = SX(k*11+5); b->vy = SY(k*11+5); b->t = 14; b->dmg = 12; b->own = cur; b->hits = 1; b->last = i; b->a = k*11+5; k++; } }
+  if (a->cold > 90) { bullet *b = bu; u8 k = 0; sfx(S_SHATTER); for (n = 0; n != NB && k < 6; n++, b++) if (!b->k) { b->k = B_SHARD; b->x = (u16)bx << 8; b->y = (u16)by << 8; b->vx = SX(k*11+5); b->vy = SY(k*11+5); b->t = 14; b->dmg = 12; b->own = cur; b->hits = 1; b->last = i; b->a = k*11+5; b->tile = T_SHARD; b->at = 4; b->ev = 0; k++; } }
   if (combo < 99) combo++; combo_t = 150; hud_new = 1; drop(bx, by); gone(i);
 }
 
@@ -63,7 +63,7 @@ void alien_hit(u8 i, u8 dmg, u8 ang, u8 how) BANKED {
     if (!deep) { deep = 1; for (j = 0; j != NE; j++) if (j != i && er[j] && !en[j].shock && dist8(ex[i], ey[i], ex[j], ey[j]) < 40) { fx_new(X_ZAP, (ex[i]+ex[j]) >> 1, (ey[i]+ey[j]) >> 1, 5, ang_to(ex[i], ey[i], ex[j], ey[j])); alien_hit(j, (dmg >> 1)+1, ang, H_ZAP | H_ALL); break; } deep = 0; }
   }
   if ((how & H_PUSH) && !(a->flags & (F_HEAVY | F_BOSS))) { a->vx = SX(ang) >> 1; a->vy = SY(ang) >> 1; if (a->stun < 8) a->stun = how & H_ALL ? 24 : 8; et[i] = 0; }
-  if (!(how & H_FIRE) || !(frames & 7)) { if (dmg > 2) sfx(S_HIT); a->flash = 2; a->at = 10; }
+  if (!(how & H_FIRE) || !(tick & 7)) { if (dmg > 2) sfx(S_HIT); a->flash = 2; a->at = 10; }
   a->hp -= dmg; if (a->hp <= 0) die(i, ang);
 }
 
@@ -85,7 +85,7 @@ FN void ai(void) {
   e->t = e->t > 4 ? e->t-4 : 0;
   switch (e->kind) {
     case K_MITE:
-      if (e->st == 0) { if (1) { a = way()+(SX((frames << 1)+e->b) >> 4); head(a, s); face(a); } if (pd < 26 && !e->t && e->c) { NEXT(1, 12); face(pa); } }
+      if (e->st == 0) { if (1) { a = way()+(SX((tick << 1)+e->b) >> 4); head(a, s); face(a); } if (pd < 26 && !e->t && e->c) { NEXT(1, 12); face(pa); } }
       else if (e->st == 1) { if (!e->t) { NEXT(2, 14); head(pa, 38); } }
       else { if (!e->t) NEXT(0, 40); }
       break;
@@ -96,19 +96,19 @@ FN void ai(void) {
       else if (!e->t) { e->b++; NEXT(0, 50+(rnd() & 31)); }
       break;
     case K_SPITTER:
-      if (e->st == 0) { if (!(((frames >> 2)+ei) & 1)) { a = way(); if (e->c) { face(pa); if (pd < 58) a += 32; else if (pd < 96) a += e->b & 1 ? 16 : -16; } else face(a); head(a, s); } if (hitwall) e->b++; if (pd < 130 && e->c && !e->t) NEXT(1, 26); }
+      if (e->st == 0) { if (!(((tick >> 2)+ei) & 1)) { a = way(); if (e->c) { face(pa); if (pd < 58) a += 32; else if (pd < 96) a += e->b & 1 ? 16 : -16; } else face(a); head(a, s); } if (hitwall) e->b++; if (pd < 130 && e->c && !e->t) NEXT(1, 26); }
       else if (e->st == 1) { face(pa); if (!e->t) { fan(hard ? 5 : 3, 5, 22); sfx(S_SPIT); NEXT(2, 16); } }
       else if (!e->t) { e->b++; NEXT(0, 80+(rnd() & 63)); }
       break;
     case K_RAM:
-      if (e->st == 0) { if (!(((frames >> 2)+ei) & 3)) { a = ((way()+4) >> 3) & 7; if (a != e->dir) e->dir = ((a-e->dir) & 7) < 4 ? (e->dir+1) & 7 : (e->dir-1) & 7; head(e->dir << 3, s); } if (!e->t && e->c && pd < 120 && (((pa+4) >> 3) & 7) == e->dir) { NEXT(1, 34); e->a = pa; sfx(S_ROAR); } }
+      if (e->st == 0) { if (!(((tick >> 2)+ei) & 3)) { a = ((way()+4) >> 3) & 7; if (a != e->dir) e->dir = ((a-e->dir) & 7) < 4 ? (e->dir+1) & 7 : (e->dir-1) & 7; head(e->dir << 3, s); } if (!e->t && e->c && pd < 120 && (((pa+4) >> 3) & 7) == e->dir) { NEXT(1, 34); e->a = pa; sfx(S_ROAR); } }
       else if (e->st == 1) { if (!e->t) { NEXT(2, 70); head(e->a, 44); } }
       else if (e->st == 2) { if (!(e->t & 4)) { quake(1); fx_new(X_SMOKE, x, y, 10, 0); } if (hitwall) { e->stun = 100; quake(7); sfx(S_STOMP); NEXT(0, 60); } else if (!e->t) NEXT(0, 50); }
       break;
   }
 }
 
-/* everyone moves every frame; each alien thinks every fourth frame and looks what it touches two frames later */
+/* everyone moves every frame; each alien thinks every fourth frame and looks what it touches two tick later */
 FN void think(void) {
   if (e->flash) e->flash--;
   if (e->st == 250) { if (e->t > 4) { e->t -= 4; if (e->t & 4) fx_new(X_SMOKE, x+(vrnd() & 7)-4, y, 10, 0); } else { e->st = 0; e->t = 10+(rnd() & 15); er[ei] = e->r; ex[ei] = x; ey[ei] = y-(e->r >> 1); } return; }
@@ -118,7 +118,7 @@ FN void think(void) {
   if (e->cold) { if (e->cold > 92) { e->cold -= 2; return; } e->cold = e->cold > 90 || e->cold < 2 ? 0 : e->cold-2; }
   if (e->stun) { e->stun = e->stun > 4 ? e->stun-4 : 0; if (e->flags & F_HEAVY) e->vx = e->vy = 0; else { e->vx /= 2; e->vy /= 2; e->want = 1; } return; }
   pd = dist8(x, y, px, py); pa = ang_to(x, y, px, py); hitwall = e->d; e->d = 0;
-  if (!((u8)((frames >> 2)+(ei >> 2)) & 3)) e->c = see(x, y, px, py);
+  if (!((u8)((tick >> 2)+(ei >> 2)) & 3)) e->c = see(x, y, px, py);
   ai(); if (e->flags & F_FLY) keep_in();
   if (mv_[e->st & 3]) e->want = e->cold ? 2 : 1;
   if (!e->stun) et[ei] = e->r;
@@ -149,7 +149,7 @@ void bite(u8 i, u8 m) { marine_hurt(m, en[i].kind == K_GIANT ? 2 : kd[en[i].kind
 void aliens_step(void) BANKED {
   u8 i; alien *p; marine *q = pl;
   aliens_move();
-  for (ei = frames & 3, p = en+ei; ei < NE; ei += 4, p += 4) if (p->kind && p->kind != K_GIANT) { copy32(p, &E); x = E.x >> 8; y = E.y >> 8; think(); if (E.kind) { look(); copy32(&E, p); } }
+  for (ei = tick & 3, p = en+ei; ei < NE; ei += 4, p += 4) if (p->kind && p->kind != K_GIANT) { copy32(p, &E); x = E.x >> 8; y = E.y >> 8; think(); if (E.kind) { look(); copy32(&E, p); } }
   for (i = 4; i != 8; i += 2, q++) { box[i] = PXH(q); box[i+1] = q->act < A_DOWN && !q->inv ? PYH(q)-3 : 0; }
   aliens_touch();
 }

@@ -4,7 +4,7 @@
 /* The loop. */
 extern u8 spawn_q[16], spawn_n;
 FN void step(void) {
-  if (slow_t) { slow_t--; if (frames & 1) { marines_step(); return; } }
+  if (slow_t) { slow_t--; if (tick & 1) { marines_step(); return; } }
   if (stop_t) { stop_t--; return; }
   marines_step(); bullets_step(); aliens_step(); shots_step(); boss_step(); room_step();
 }
@@ -16,6 +16,6 @@ void play(void) BANKED {
   i = dbg_room == 0xA5 ? ROOM_BOSS1 : ROOM_ASH1; room_load(i); camx = 48; camy = 70; pal_new = P_BG | P_OB; if (i == ROOM_BOSS1) boss_start(0); fade_in(); gates_set(1); song(i == ROOM_BOSS1 ? M_BOSS1 : M_ASH);
   while (1) {
     if (i == ROOM_ASH1 && !spawn_n && !en_n) { for (i = 0; i != 5; i++) spawn_q[spawn_n++] = K_MITE; spawn_q[spawn_n++] = K_HOUND; spawn_q[spawn_n++] = K_SPITTER; spawn_q[spawn_n++] = K_HOUND; spawn_q[spawn_n++] = K_RAM; i = ROOM_ASH1; }
-    if (bo_on) film_step(); step(); hud_step(); draw(); frame();
+    if (bo_on) film_step(); step(); if (spent() < 110) hud_step(); draw(); frame();
   }
 }

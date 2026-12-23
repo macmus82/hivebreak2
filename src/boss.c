@@ -31,7 +31,7 @@ void film_step(void) BANKED {
   vq(1, BMT, (0x9800+((u16)r0 << 5)) | 2, 34); vq(1, BMA, (0x9800+((u16)r0 << 5)) | 3, 34); bo_sf = nf; bo_sx = nx; bo_sy = ny; fs = 0; parts();
 }
 
-/* ---------------------------------------------------------------- sequences: picture, frames it stays; 255 ends, 254 starts again */
+/* ---------------------------------------------------------------- sequences: picture, tick it stays; 255 ends, 254 starts again */
 #define H(a) HARROWER_##a
 static const u8 q_rise[] = { H(DIE)+4,30, H(DIE)+3,12, H(DIE)+2,10, H(DIE)+1,8, H(DIE),8, H(SPIT),6, H(SPIT)+2,50, H(IDLE),6, 255 };
 static const u8 q_idle[] = { H(IDLE),6, H(IDLE)+1,6, H(IDLE)+2,6, H(IDLE)+3,6, 255 };
@@ -59,11 +59,11 @@ void boss_hit(u8 p, u8 dmg, u8 ang, u8 how) BANKED {
   u8 b;
   if (st == B_DIE || st == B_GONE || st == B_RISE) return;
   if (how & H_BLAST) dmg >>= 1;                                /* a blast reaches several parts at once */
-  if (p == 2 || p == 3) { if (!(how & H_ALL)) { if (!(frames & 3)) fx_new(X_SPARK, ex[p]-(SX(ang) >> 2), ey[p]-(SY(ang) >> 2), 5, 0); sfx(S_CLINK); return; } dmg >>= 1; }
+  if (p == 2 || p == 3) { if (!(how & H_ALL)) { if (!(tick & 3)) fx_new(X_SPARK, ex[p]-(SX(ang) >> 2), ey[p]-(SY(ang) >> 2), 5, 0); sfx(S_CLINK); return; } dmg >>= 1; }
   else if (p < 2) { if (open_()) dmg += dmg; else dmg = (dmg+1) >> 1; }
   else { if (st == B_SLAM) { dmg += dmg >> 1; pain += dmg; } pain += dmg; }
   if (!dmg) dmg = 1;
-  if (!(how & H_FIRE) || !(frames & 7)) { sfx(S_HIT); if (!flashing) flashing = 3; }
+  if (!(how & H_FIRE) || !(tick & 7)) { sfx(S_HIT); if (!flashing) flashing = 3; }
   bo_hp -= dmg; if (bo_hp < 0) bo_hp = 0;
   b = (u16)((u16)bo_hp*11 >> 2)/(u8)((u16)bo_max >> 4); if (b > 44) b = 44; if (!b && bo_hp) b = 1; if (b != boss_bar) { boss_bar = b; hud_new = 1; }
   if (!bo_hp) { ghost(1); begin(B_DIE, q_die); song(0); sfx(S_SHRIEK); quake(20); flash(3, 6); slow_t = 60; }
@@ -82,8 +82,8 @@ void boss_step(void) BANKED {
   if (co) { u8 o = pl[0].act >= A_DOWN || (pl[1].act < A_DOWN && dist8(bx, by, PXH(pl+1), PYH(pl+1)) < dist8(bx, by, PXH(pl), PYH(pl))); q = pl+o; }
   px = PXH(q); py = PYH(q); bx = (bo_sx << 3)+72; by = (bo_sy << 3)+60;
   if (flashing) { flashing--; if (flashing == 2) { copy_far(room_bank, (u8 *)0x6C10, bgp+24, 32); pal_new |= P_BG; } else if (!flashing) { copy_far(room_bank, (u8 *)(0x6300+((u16)light_st << 6)+24), bgp+24, 32); pal_new |= P_BG; } }
-  if (st > B_RISE && st < B_STUN && !(frames & (rage ? 31 : 63))) { x = ex[1]; y = ey[1]; shoot(1, x, y, ang_to(x, y, px, py-8), 34); fx_new(X_MUZ, x, y, 3, 0); sfx(S_RIFLE); }      /* the wreck's gun still works */
-  if (rage && en_n < 3 && !(frames & 255)) alien_new(K_MITE, bx, by+36);
+  if (st > B_RISE && st < B_STUN && !(tick & (rage ? 31 : 63))) { x = ex[1]; y = ey[1]; shoot(1, x, y, ang_to(x, y, px, py-8), 34); fx_new(X_MUZ, x, y, 3, 0); sfx(S_RIFLE); }      /* the wreck's gun still works */
+  if (rage && en_n < 3 && !(tick & 255)) alien_new(K_MITE, bx, by+36);
   if (st == B_SIDE || st == B_FWD || st == B_BACK) {           /* eight pictures of four pixels; every fourth one the canvas moves two tiles */
     if (hold) { hold--; return; } if (fs || bo_f != bo_sf || bo_x != bo_sx || bo_y != bo_sy) return;
     if (!t) { if (st == B_FWD) { begin(B_SLAM, px < bx ? q_slamL : q_slamR); return; } if (bo_y > 5) { walk(B_BACK, 0, 8); return; } begin(B_IDLE, q_idle); return; }
@@ -102,11 +102,11 @@ void boss_step(void) BANKED {
       if (r == 1 && i_ == 3) { x = ex[4]; y = ey[4]+12; if (seq == q_slamR) { x = ex[5]; y = ey[5]+18; } burst(x, y, rage ? 16 : 10, 22, rnd() & 7); quake(12); sfx(S_SLAM); fx_new(X_BOOM, x, y, 0, 0); if (dist8(x, y, px, py) < 26) marine_hurt(q-pl, 2, ang_to(x, y, px, py)); }
       if (r == 2) begin(B_IDLE, q_idle); break;
     case B_SPIT:
-      if (i_ > 1 && i_ < 7 && !(frames & (rage ? 7 : 11))) { x = ex[0]; y = ey[0]+8; r = ang_to(x, y, px, py)+(SX(t << 2) >> 2); shoot(1, x, y, r, 26); if (rage) shoot(1, x, y, r+12, 22), shoot(1, x, y, r-12, 22); t += 3; if (!(t & 7)) sfx(S_SPIT); }
+      if (i_ > 1 && i_ < 7 && !(tick & (rage ? 7 : 11))) { x = ex[0]; y = ey[0]+8; r = ang_to(x, y, px, py)+(SX(t << 2) >> 2); shoot(1, x, y, r, 26); if (rage) shoot(1, x, y, r+12, 22), shoot(1, x, y, r-12, 22); t += 3; if (!(t & 7)) sfx(S_SPIT); }
       if (r == 2) begin(B_IDLE, q_idle); break;
-    case B_STUN: if (r == 2) { mood = 0; begin(B_IDLE, q_idle); } if (!(frames & 15)) fx_new(X_STEAM, ex[1]+(vrnd() & 15)-8, ey[1], 20, 1); break;
+    case B_STUN: if (r == 2) { mood = 0; begin(B_IDLE, q_idle); } if (!(tick & 15)) fx_new(X_STEAM, ex[1]+(vrnd() & 15)-8, ey[1], 20, 1); break;
     case B_DIE:
-      if (!(frames & 7)) { fx_new(X_BOOM, bx+(vrnd() & 63)-32, by-40+(vrnd() & 63), 0, 0); sfx(S_BOOM); quake(6); }
+      if (!(tick & 7)) { fx_new(X_BOOM, bx+(vrnd() & 63)-32, by-40+(vrnd() & 63), 0, 0); sfx(S_BOOM); quake(6); }
       if (r == 2) { u8 i; sfx(S_BIGBOOM); quake(30); flash(3, 10); for (i = 0; i != 6; i++) { en[i].kind = 0; er[i] = et[i] = 0; } st = B_GONE; boss_bar = 0; hud_new = 1; bo_on = 0; say("HARROWER", 200); }
       break;
   }

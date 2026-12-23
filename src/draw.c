@@ -22,48 +22,30 @@ FN void pair(u8 y, u8 x, u8 t, u8 a) { spr(y, x, t, a); spr(y, x+8, t+2, a); }
 FN void twin(u8 y, u8 x, u8 t, u8 a) { spr(y, x, t, a); spr(y, x+8, t, a | 0x20); }
 static u8 boom_c[2] = { 255, 255 };
 
-FN void bullets_show(void) {                              /* the ones that change shape */
-  u8 i, x, y; bullet *b = bu;
-  for (i = 0; i != NB; i++, b++) {
-    if (b->k < B_FLAME || b->tile) continue;
-    x = (b->x >> 8)-shx+4; y = (b->y >> 8)-shy+8; if (x > 172 || y > 160) continue;
-    switch (b->k) {
-      case B_FLAME: if (b->t > 11) spr(y, x, T_FLAME0, 3); else if (b->t > 7) spr(y, x, T_FLAME1, 3); else pair(y, x-4, b->t > 3 ? T_FLAME2 : T_FLAME3, 3); break;
-      case B_FROST: if (b->t > 8) spr(y, x, T_FLAME0, 4); else spr(y, x, T_FLAME1, 4); break;
-      case B_SAW: spr(y, x, T_SAW, frames & 2 ? 4 : 0x64); break;
-      case B_ROCKET: spr(y, x, T_FLAME0, 2); break;
-      case B_BALL: twin(y, x-4, frames & 4 ? T_BALL : T_RING, 4); break;
-      case B_PATCH: if ((frames+i) & 1) spr(y, x+((b->t & 8) ? 2 : -2), b->t & 4 ? T_FLAME1 : T_FLAME0, 3 | (b->t & 16 ? 0x20 : 0)); break;
-    }
+FN void bullets_show(void) {                              /* the ones that change shape: a quarter of them each frame. 0x10: wide */
+  u8 i = tick & 3; bullet *b = bu+i;
+  for (; i < NB; i += 4, b += 4) switch (b->k) {
+    case B_FLAME: b->tile = b->t > 11 ? T_FLAME0 : b->t > 7 ? T_FLAME1 : b->t > 3 ? T_FLAME2 : T_FLAME3; b->at = b->t > 7 ? 3 : 0x13; break;
+    case B_FROST: b->tile = b->t > 8 ? T_FLAME0 : T_FLAME1; b->at = 4; break;
+    case B_SAW: b->at ^= 0x60; break;
+    case B_BALL: b->tile = tick & 4 ? T_BALL : T_RING; break;
+    case B_PATCH: b->tile = b->t & 4 ? T_FLAME1 : T_FLAME0; b->at = b->t & 16 ? 0x23 : 3; break;
   }
 }
-FN void fx_show(void) {
-  u8 i, x, y, c; effect *f = fx;
+FN void fx_show(void) {                                   /* big blasts: their pictures come from the cartridge */
+  u8 i, x, y, c, r, k; effect *f = fx;
   for (i = 0; i != NF; i++, f++) {
-    if (!f->k) continue;
-    x = f->x-shx+4; y = f->y-shy+8;
-    if (f->k == X_BOOM) {                                 /* a big one: its pictures come from the cartridge */
-      c = f->t >> 2; if (c == 8) { if (f->a > 1) { cell_free(boom_c[f->a-2], 8); boom_c[f->a-2] = 255; } f->k = 0; continue; }
-      if (!f->t) { f->a = boom_c[0] == 255 ? 2 : boom_c[1] == 255 ? 3 : 1; if (f->a > 1) { boom_c[f->a-2] = cell_get(8); if (boom_c[f->a-2] == 255) f->a = 1; } }
-      if (f->a == 1) { if (f->t < 14) pair(y, x-4, f->t < 7 ? T_FLAME2 : T_FLAME3, 3); f->t++; continue; }
-      if (!(f->t & 3)) { if (vq_left < 19) continue; vq(ART(BOOM)+((u16)c << 8), 0x8001+((u16)boom_c[f->a-2] << 5), 16); }
-      f->t++; c = boom_c[f->a-2] << 1; x -= 12; y -= 8; { u8 r, k; for (r = 0; r != 2; r++) { for (k = 0; k != 4; k++) { spr(y, x, c, 11); x += 8; c += 2; } x -= 32; y += 16; } }
-      continue;
-    }
-    if (!f->t) { f->k = 0; continue; } f->t--;
-    if (x > 172 || y > 160) continue;
-    switch (f->k) {
-      case X_MUZ: twin(y, x-4, T_MUZ, 3); break;
-      case X_SPARK: spr(y, x, T_SPARK, 3); break;
-      case X_GORE: pair(y, x-4, f->t > 6 ? T_GORE0 : T_GORE1, f->a); break;
-      case X_BIT: pair(y, x-4, f->t > 6 ? T_BIT0 : T_BIT1, 3); break;
-      case X_SMOKE: if (f->t & 1) spr(y, x, T_FLAME1, 0); break;
-      case X_STEAM: if (f->t & 1) spr(y-((30-f->t) >> 1), x, f->a ? T_FLAME0 : T_FLAME1, f->a ? 3 : 2); break;
-      case X_RING: twin(y, x-4, T_RING, 4); break;
-      case X_ZAP: { u8 q = ((f->a+4) >> 3) & 3; if (q == 0) spr(y, x, T_ZAP0, frames & 1 ? 4 : 0x24); else if (q == 2) spr(y, x, T_ZAP1, frames & 1 ? 4 : 0x44); else spr(y, x, T_BEAM2, 4 | (q == 3 ? 0x20 : 0)); } break;
-    }
+    if (f->k != X_BOOM) continue;
+    x = f->x-shx+4; y = f->y-shy+8; c = f->t >> 2;
+    if (c == 8) { if (f->a > 1) { cell_free(boom_c[f->a-2], 8); boom_c[f->a-2] = 255; } f->k = 0; big_n--; continue; }
+    if (!f->t) { f->a = boom_c[0] == 255 ? 2 : boom_c[1] == 255 ? 3 : 1; if (f->a > 1) { boom_c[f->a-2] = cell_get(8); if (boom_c[f->a-2] == 255) f->a = 1; } }
+    if (f->a == 1) { if (f->t < 14) pair(y, x-4, f->t < 7 ? T_FLAME2 : T_FLAME3, 3); f->t++; continue; }
+    if (!(f->t & 3)) { if (vq_left < 19) continue; vq(ART(BOOM)+((u16)c << 8), 0x8001+((u16)boom_c[f->a-2] << 5), 16); }
+    f->t++; if (x > 188 || y > 176) continue;
+    c = boom_c[f->a-2] << 1; x -= 12; y -= 8; for (r = 0; r != 2; r++) { for (k = 0; k != 4; k++) { spr(y, x, c, 11); x += 8; c += 2; } x -= 32; y += 16; }
   }
 }
+void boom_reset(void) BANKED { u8 i; for (i = 0; i != 2; i++) if (boom_c[i] != 255) { cell_free(boom_c[i], 8); boom_c[i] = 255; } }
 static const u8 it_t[5] = { 0, T_MED, T_CORE, T_CRATE, T_LOG };
 FN void items_show(void) { u8 i, x, y; item *q = it; for (i = 0; i != NP; i++, q++) if (q->k && (q->t > 40 || q->k > I_CORE || (q->a & 4))) { x = q->x-shx+4; y = q->y-shy+4-((q->a >> 4) & 1); if (x > 172 || y > 160) continue; if (q->k == I_CRATE) twin(y, x-4, T_CRATE, 3); else spr(y, x, it_t[q->k], q->k == I_MED ? 3 : 4); } }
 FN void helpers_show(void) { u8 i; helper *q = hp_; for (i = 0; i != 2; i++, q++) if (q->on) twin(q->y-shy+2, q->x-shx, q->on == 1 ? T_SHIELD : T_SENTRY, q->on == 1 ? 0 : 1); }
@@ -80,8 +62,8 @@ FN void camera(void) {
     u8 q = (bo_sx << 3)+72; tx = ((i16)PXH(m)+q)/2-80; if (tx < (i16)PXH(m)-140) tx = (i16)PXH(m)-140; if (tx > (i16)PXH(m)-20) tx = (i16)PXH(m)-20; ty = (i16)PYH(m)-114; if (ty < (bo_sy << 3)-8) ty = (bo_sy << 3)-8; if (ty > (i16)PYH(m)-30) ty = (i16)PYH(m)-30;
   }
   if (tx < 0) tx = 0; if (tx > 96) tx = 96; if (ty < 0) ty = 0; if (ty > 96) ty = 96;
-  d = (i8)((u8)tx-camx); camx += d > 7 ? (d >> 3) : d < -7 ? -((-d) >> 3) : (frames & 3) ? 0 : d > 0 ? 1 : d < 0 ? -1 : 0;
-  d = (i8)((u8)ty-camy); camy += d > 7 ? (d >> 3) : d < -7 ? -((-d) >> 3) : (frames & 3) ? 0 : d > 0 ? 1 : d < 0 ? -1 : 0;
+  d = (i8)((u8)tx-camx); camx += d > 7 ? (d >> 3) : d < -7 ? -((-d) >> 3) : (tick & 3) ? 0 : d > 0 ? 1 : d < 0 ? -1 : 0;
+  d = (i8)((u8)ty-camy); camy += d > 7 ? (d >> 3) : d < -7 ? -((-d) >> 3) : (tick & 3) ? 0 : d > 0 ? 1 : d < 0 ? -1 : 0;
   shx = camx; shy = camy;
   if (shake) { shake--; shx += (vrnd() & 3)-1; shy += (vrnd() & 3)-1; if (shx > 200) shx = 0; if (shx > 96) shx = 96; if (shy > 200) shy = 0; if (shy > 96) shy = 96; }
   scx = shx; scy = shy;
@@ -89,10 +71,10 @@ FN void camera(void) {
 void draw(void) BANKED {
   camera(); on = 0; rot = (rot+5) & 15;
   marine_show(cur); if (co) marine_show(cur^1);
-  if (!(frames & 1)) target_show();
-  shot_t = frames & 4 ? T_ACID0 : T_ACID1; shots_draw();
-  aliens_draw(); bullets_draw(); bullets_show(); items_show(); helpers_show(); fx_show();
-  if (frames & 1) target_show();
+  if (!(tick & 1)) target_show();
+  shot_t = tick & 4 ? T_ACID0 : T_ACID1; shots_draw();
+  aliens_draw(); bullets_show(); bullets_draw(); items_show(); helpers_show(); fx_draw(); if (big_n) fx_show();
+  if (tick & 1) target_show();
 }
 
 /* ---------------------------------------------------------------- the status bar */
@@ -112,7 +94,7 @@ void hud_init(void) BANKED {
 }
 void say(const char *s, u8 t) BANKED { u8 i; for (i = 0; i != 12; i++) msg[i] = *s ? glyph(*s++) : HT; msg_t = t; hud_new = 1; }
 FN void num(u8 *p, u8 n) { u8 t = 0; while (n > 9) { n -= 10; t++; } if (t) *p++ = glyph('0')+t; *p = glyph('0')+n; }
-/* worked out over two frames, the top row and then the bottom row */
+/* worked out over two tick, the top row and then the bottom row */
 void hud_step(void) BANKED {
   u8 i, h, f; marine *m = pl+cur, *o = pl+(cur^1); u8 *p; const char *c;
   h = m->heat >> 4; if (h != last_h) { last_h = h; hud_new = 1; }

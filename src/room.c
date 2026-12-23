@@ -4,6 +4,7 @@
 /* The room: loading its picture, its light, gates, things that break, stains, the way to the marines, and who comes in. */
 u8 camx, camy, room_bank, light_st, light_t, shake, gate, area, hard, slow_t, stop_t, arena;
 u8 room_n, room_shut, wave_left, wave_t; u8 spawn_q[16], spawn_n, spawn_t;
+static u8 sqx[8], sqy[8], sq_n;                               /* waiting stains: one is made each frame */
 static u8 light_now, light_c, pr_n, pr_c[24], pr_h[24], brk[8], brk_n, boom_q[4], boom_n, boom_t, bolt;
 static const u16 hud_pal[4] = { 0x3187, 0x0C62, 0x1E9F, 0x6FBF };
 
@@ -52,9 +53,9 @@ void room_load(u8 n) BANKED {
   memset(cm, 3, 256); copy_far(room_bank, (u8 *)0x6500, cm, 224);
   for (pr_n = 0, k = 0x6600; pr_n != 24; pr_n++, k += 40) { c = peek_far(room_bank, k); if (c == 255) break; pr_c[pr_n] = c; pr_h[pr_n] = cm[c] & C_TANK ? 5 : 14; }
   for (i = 0; i != 24; i++) sp_o[i] = 0xFFFF;
-  sp_i = brk_n = boom_n = 0; light_now = 255; light_st = light_t = 0; memset((u8 *)0xDA00, 255, 512); fl_page = 0xDA; fl_go = 0; room_shut = 0;
+  sp_i = brk_n = boom_n = sq_n = 0; light_now = 255; light_st = light_t = 0; memset((u8 *)0xDA00, 255, 512); fl_page = 0xDA; fl_go = 0; room_shut = 0;
   for (i = 0; i != 4; i++) gate_put(i, !(gate & (1 << i))), frame();
-  memset(sh, 0, sizeof(shot)*NS); memset(fx, 0, sizeof(effect)*NF); memset(it, 0, sizeof(item)*NP);
+  memset(sh, 0, sizeof(shot)*NS); boom_reset(); fx_clear(); memset(it, 0, sizeof(item)*NP);
   room_light(0); b0 = 0; p = &b0; p;
 }
 
@@ -76,7 +77,8 @@ FN void prop_break(u8 i) {
 static const u8 blot[8][8] = { { 0,0x18,0x3C,0x7E,0x7E,0x3D,0x18,0 }, { 0x40,0x0C,0x1E,0x5F,0x3E,0x3C,0x18,2 }, { 0,0x20,0x71,0x38,0x1C,0x0E,0x44,0 }, { 0x10,0x38,0x7C,0x7C,0x38,0x12,0x40,0 },
   { 0,2,0x18,0x3E,0x7C,0x38,0x81,0 }, { 0x24,0,0x3C,0x7E,0xFE,0x7C,0x10,0x22 }, { 0,0x44,0x0E,0x1F,0x3E,0x1C,0x40,4 }, { 0x18,0x3C,0x7E,0xFF,0x7E,0x7E,0x3C,0x11 } };
 static u8 sbuf[4][31], sbuf_i;                                /* room for a tile on a 16-byte line in each */
-void splat(u8 x, u8 y) BANKED {
+void splat(u8 x, u8 y) BANKED { if (sq_n < 8) { sqx[sq_n] = x; sqy[sq_n] = y; sq_n++; } }
+FN void stain(u8 x, u8 y) {
   u8 *d, *s; const u8 *m; u8 i, t, a, v; u16 o, src;
   if (arena || vq_left < 8 || y > 215 || (cm[(y & 0xF0) | (x >> 4)] & ~C_SLOW)) return;
   o = ((u16)(y >> 3) << 5) | (x >> 3); t = mt_get(MT+o); a = mt_get(MA+o); if ((a & 8) && t > 175) return;     /* stained already */
@@ -89,10 +91,11 @@ void splat(u8 x, u8 y) BANKED {
 }
 
 /* ---------------------------------------------------------------- the way to the nearest marine from every cell, a few cells a frame */
-static u8 fl_was;
+static u8 fl_was, fl_rest;
 void flow_step(void) BANKED {
   u8 c, *w; marine *q;
-  if (fl_go) { flow_run(); if (!fl_go) { fl_page ^= 1; fl_was = 1; } return; }
+  if (fl_go) { flow_run(); if (!fl_go) { fl_page ^= 1; fl_was = 1; fl_rest = 6; } return; }
+  if (fl_rest) { fl_rest--; return; }
   if (fl_was) { fl_was = 0; memset((u8 *)((u16)fl_page << 8), 255, 112); return; }                   /* wiping the old map takes two turns */
   w = (u8 *)((u16)fl_page << 8); memset(w+112, 255, 112);
   q = pl+cur; c = (PYH(q) & 0xF0) | (PXH(q) >> 4); fq[0] = c; w[c] = 8; fl_h = 0; fl_t = 1; fl_go = 1;
@@ -105,9 +108,9 @@ FN void items_step(void) {
   for (i = 0; i != NP; i++, q++) {
     if (!q->k) continue;
     q->a++; if (!(q->a & 3) && q->k <= I_CORE && !--q->t) { q->k = 0; continue; }
-    for (j = 0, m = pl; j != 2; j++, m++) if (m->act < A_DOWN) {
+    if (!((tick^i) & 1)) for (j = 0, m = pl; j != 2; j++, m++) if (m->act < A_DOWN) {
       u8 d = dist8(q->x, q->y, PXH(m), PYH(m));
-      if (d < 34 && d > 2) { u8 a = ang_to(q->x, q->y, PXH(m), PYH(m)); q->x += SX(a)/24; q->y += SY(a)/24; }
+      if (d < 34 && d > 2) { u8 a = ang_to(q->x, q->y, PXH(m), PYH(m)); q->x += SX(a) >> 4; q->y += SY(a) >> 4; }
       if (d < 11) {
         if (q->k == I_MED) { if (m->hp < m->hpmax) m->hp++; else if (pl[j^1].act == A_OUT && pl[j^1].hp < pl[j^1].hpmax) pl[j^1].hp++; sfx(S_PICK); }
         else if (q->k == I_CORE) sfx(S_CORE);
@@ -127,6 +130,7 @@ FN void spawns(void) {
 void room_step(void) BANKED {
   u8 st;
   if (brk_n) { u8 i = brk[0], j; brk_n--; for (j = 0; j != brk_n; j++) brk[j] = brk[j+1]; prop_break(i); }
+  if (sq_n && spent() < 100) { sq_n--; stain(sqx[sq_n], sqy[sq_n]); }
   items_step(); spawns(); flow_step();
   /* light: fires flicker, lightning now and then, blasts light everything for a moment */
   if (light_t) { light_t--; st = light_st; }
