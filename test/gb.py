@@ -34,6 +34,9 @@ def fields(name):
     return F, o
 
 
+FIX = dict(sh=0xC500, box=0xC5C0, bu=0xC600, en=0xC700, ex=0xC400, ey=0xC410, er=0xC420, cm=0xC300, oam=0xC000)
+
+
 class GB:
     def __init__(s, rom=ROM, dirty=0, rate=0, boot=None):
         s.m = L.m_new(BOOT.encode(), rom.encode(), rate); assert s.m; s.held = set(); s.n = 0; s.sym = symbols(); s.S = {}
@@ -49,7 +52,7 @@ class GB:
         L.m_run(s.m, n); s.n += n
     def tap(s, key, n=3, after=3): s.run(n, s.held | {key}); s.run(after, s.held-{key})
     def rd(s, a): return s.ram[a-0xC000] if 0xC000 <= a < 0xE000 else L.m_rd(s.m, a)
-    def ad(s, name): return s.sym['_'+name] & 0xFFFF
+    def ad(s, name): return FIX.get(name) or s.sym['_'+name] & 0xFFFF
     def get(s, name, i=0, f=None):
         """a variable, or field f of element i of an array of structs"""
         a = s.ad(name)
@@ -63,8 +66,12 @@ class GB:
         if f: s.get(name, 0, f); F, sz = s.S[{'pl': 'marine', 'en': 'alien', 'bu': 'bullet', 'sh': 'shot', 'fx': 'effect', 'it': 'item', 'hp_': 'helper'}[name]]; o, n, _ = F[f]; a += i*sz+o
         else: a += i
         for k in range(n): s.ram[a-0xC000+k] = v >> 8*k & 255
-    def watch(s, hook=None, at='_draw'): s.cb = HOOK(hook or (lambda: None)); q = s.sym[at]; s.w = L.m_watch(s.m, s.sym['_vbl_tail'] & 0xFFFF, q, s.cb)
+    def watch(s, hook=None, at='_frame'): s.cb = HOOK(hook or (lambda: None)); q = s.sym[at]; s.w = L.m_watch(s.m, s.sym['_vbl_tail'] & 0xFFFF, q, s.cb)
     def seen(s): return {n: s.w[i] for i, n in enumerate('tiles palettes sprites pc addr stack wild line perline over frames late copies long'.split())}
+    def busy(s):
+        """share of a frame each step took: middle, 90 of 100, 99 of 100, worst; and the share that didn't fit"""
+        L.m_hist.restype = C.POINTER(C.c_uint); h = np.array([L.m_hist()[i] for i in range(64)]); c = np.cumsum(h)/max(h.sum(), 1); q = lambda p: round(float(np.searchsorted(c, p)+1)/14, 2)
+        return dict(mid=q(.5), p90=q(.9), p99=q(.99), worst=round((np.nonzero(h)[0].max()+1)/14, 2), late=round(float(h[14:].sum()/h.sum()), 3))
     def shot(s, path=None, z=1):
         im = Image.frombytes('RGBA', (160, 144), C.string_at(L.m_px(s.m), 160*144*4)).convert('RGB')
         if z != 1: im = im.resize((160*z, 144*z), 0)

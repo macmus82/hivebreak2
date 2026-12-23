@@ -2,7 +2,7 @@
 /* HIVEBREAK 2. This file never leaves the first bank: interrupts, copies, small helpers. */
 u8 __at(0xC000) oam[160]; u8 __at(0xC100) vqb[256]; u8 __at(0xC200) bgp[64]; u8 __at(0xC240) obp[64]; u8 __at(0xC280) hudb[64]; u8 __at(0xC2C0) mqb[64];
 u8 __at(0xC300) cm[256]; u8 __at(0xC400) ex[16]; u8 __at(0xC410) ey[16]; u8 __at(0xC420) er[16];
-volatile u8 ready, frames; u8 vq_n, vq_h, vq_left, mq_n, pal_new, hud_new, scx, scy, wy, lcdc_v, late; u8 on;
+volatile u8 ready, frames; u8 vq_n, vq_h, vq_left, mq_n, pal_new, hud_new, hud_go, scx, scy, wy, lcdc_v, late; u8 on;
 u8 *fd_p; u8 fd_t, fd_a, fd_bank; u16 rs, vrs; u8 pad[2], pad0[2], hit[2], let[2]; u8 co, me;
 volatile u8 smp_n; u8 smp_bank; const u8 *smp_p; u8 smp_done, snd_on;
 static u8 save_b;
@@ -14,7 +14,7 @@ const i8 sn64[80] = { 0,6,12,19,24,30,36,41,45,49,53,56,59,61,63,64,64,64,63,61,
    Nothing is worked out here. The game hands over a finished list (ready = 1) and this performs it. Every piece is
    started only while the screen line says there is time; what is left over is done in the next blank, and until then the
    game waits. Interrupts stay on, so the sample player and the cable are never late. */
-static void vbl_isr(void) __naked NONBANKED {
+FN void vbl_isr(void) __naked NONBANKED {
   __asm
     ld hl, #_frames
     inc (hl)
@@ -160,7 +160,7 @@ static void vbl_isr(void) __naked NONBANKED {
 void vbl_tail(void) NONBANKED { if (snd_on) { u8 b = _current_bank; SWITCH_ROM(2); snd_tick(); SWITCH_ROM(b); } }
 
 /* 256 times a second: the next 32 samples for the wave channel (8192 a second) */
-static void tim_isr(void) __naked NONBANKED {
+FN void tim_isr(void) __naked NONBANKED {
   __asm
     push af
     ld a, (_smp_n)
@@ -229,12 +229,12 @@ void vq(u8 bank, u16 src, u16 dst, u8 n) NONBANKED {
 }
 void mq(u16 at, u8 t, u8 a) NONBANKED { u8 *p; if (mq_n >= 16) return; p = mqb+(mq_n << 2); *p++ = (u8)at; *p++ = at >> 8; *p++ = t; *p = a; mq_n++; vq_left = vq_left > 2 ? vq_left-2 : 0; }
 
-static void pads(void) NONBANKED { u8 k = joypad(); pad0[me] = pad[me]; pad[me] = k; hit[me] = k & ~pad0[me]; let[me] = pad0[me] & ~k; }
+FN void pads(void) NONBANKED { u8 k = joypad(); pad0[me] = pad[me]; pad[me] = k; hit[me] = k & ~pad0[me]; let[me] = pad0[me] & ~k; }
 void frame(void) NONBANKED {
   static u8 last; u8 *p = oam+(on << 2), f;
   while (on < 40) { *p = 0; p += 4; on++; }           /* put the unused ones away */
   on = 0;
-  if (hud_new) { hud_new = 0; vq(1, (u16)hudb, 0x9C00, 2); vq(1, (u16)hudb+32, 0x9C20, 2); }
+  if (hud_go) { hud_go = 0; vq(1, (u16)hudb, 0x9C00, 2); vq(1, (u16)hudb+32, 0x9C20, 2); }
   ready = 1;
   while (ready) { __asm__("halt\nnop"); }
   vq_h = 0; vq_n = 0; f = frames; late = f-last-1; last = f;
@@ -250,17 +250,15 @@ u8 rnd(void) NONBANKED { rs ^= rs << 7; rs ^= rs >> 9; rs ^= rs << 8; return (u8
 u8 vrnd(void) NONBANKED { vrs ^= vrs << 7; vrs ^= vrs >> 9; vrs ^= vrs << 8; return (u8)vrs; }
 u8 rndn(u8 n) NONBANKED { return (u8)(((u16)rnd()*n) >> 8); }
 i8 mul6(i8 s, u8 k) NONBANKED { return s < 0 ? -(i8)(((u16)(u8)-s*k) >> 6) : (i8)(((u16)(u8)s*k) >> 6); }
-static const u8 atn[16] = { 0,1,1,2,3,3,4,4,5,5,6,6,7,7,7,8 };      /* m/M in sixteenths -> 0-8 */
+/* angle by the longer and the shorter side, both brought under 16 */
+static const u8 atn[256] = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,0,5,8,8,8,8,8,8,8,8,8,8,8,8,8,8,0,3,6,8,8,8,8,8,8,8,8,8,8,8,8,8,0,2,5,7,8,8,8,8,8,8,8,8,8,8,8,8,0,2,4,6,7,8,8,8,8,8,8,8,8,8,8,8,0,2,3,5,6,7,8,8,8,8,8,8,8,8,8,8,0,1,3,4,5,6,7,8,8,8,8,8,8,8,8,8,0,1,2,4,5,6,7,7,8,8,8,8,8,8,8,8,0,1,2,3,4,5,6,7,7,8,8,8,8,8,8,8,0,1,2,3,4,5,6,6,7,7,8,8,8,8,8,8,0,1,2,3,4,4,5,6,6,7,8,8,8,8,8,8,0,1,2,2,3,4,5,5,6,7,7,8,8,8,8,8,0,1,2,2,3,4,4,5,6,6,7,7,8,8,8,8,0,1,1,2,3,3,4,5,5,6,6,7,7,8,8,8,0,1,1,2,3,3,4,4,5,6,6,6,7,7,8,8 };
 u8 ang_to(u8 x0, u8 y0, u8 x1, u8 y1) NONBANKED {
-  u8 ax, ay, q = 0, m, M, r;
+  u8 ax, ay, q = 0, r;
   if (x1 >= x0) { ax = x1-x0; q |= 1; } else ax = x0-x1;
   if (y1 >= y0) ay = y1-y0; else { ay = y0-y1; q |= 2; }
-  if (ax < ay) { m = ax; M = ay; } else { m = ay; M = ax; }
-  while (M > 15) { M >>= 1; m >>= 1; }
-  if (!M) return 0;
-  r = m >= M ? 8 : atn[(u8)((m << 4)/M)];
-  if (ax >= ay) r = 16-r;
-  if (q & 2) r = 32-r;                                /* r is now measured from south towards west */
+  while ((ax | ay) & 0xF0) { ax >>= 1; ay >>= 1; }
+  if (ax < ay) r = atn[(u8)(ay << 4) | ax]; else r = 16-atn[(u8)(ax << 4) | ay];
+  if (q & 2) r = 32-r;                                /* measured from south towards west */
   return q & 1 ? (64-r) & 63 : r;
 }
 u8 dist8(u8 x0, u8 y0, u8 x1, u8 y1) NONBANKED { u8 a = x0 > x1 ? x0-x1 : x1-x0, b = y0 > y1 ? y0-y1 : y1-y0; u16 d = a > b ? (u16)a+(b >> 1)-(b >> 3) : (u16)b+(a >> 1)-(a >> 3); return d > 255 ? 255 : (u8)d; }
@@ -364,11 +362,11 @@ u8 scan(u8 x, u8 y) __naked NONBANKED {
     ret
   __endasm;
 }
-u8 see(u8 x0, u8 y0, u8 x1, u8 y1) NONBANKED {
-  u8 n = dist8(x0, y0, x1, y1) >> 3; i16 x, y, dx, dy;
-  if (!n) return 1;
-  x = (i16)x0 << 5; y = (i16)y0 << 5; dx = (((i16)x1-x0) << 5)/n; dy = (((i16)y1-y0) << 5)/n;      /* thirty-seconds */
-  while (--n) { x += dx; y += dy; if (cm[(u8)((u8)(y >> 5) & 0xF0) | (u8)((u8)(x >> 5) >> 4)] & C_SHOT) return 0; }
+u8 see(u8 x0, u8 y0, u8 x1, u8 y1) NONBANKED {        /* walks the line in 2, 4, 8, 16 or 32 steps: no dividing */
+  u8 a = x0 > x1 ? x0-x1 : x1-x0, b = y0 > y1 ? y0-y1 : y1-y0, n = 2, k = 7; i16 x, y, dx, dy;
+  if (a < b) a = b; a >>= 4; while (a) { a >>= 1; n <<= 1; k--; }
+  x = (u16)x0 << 7; y = (u16)y0 << 7; dx = ((i16)x1-x0) << (k-1); dy = ((i16)y1-y0) << (k-1);
+  while (--n) { x += dx; y += dy; if (cm[(u8)(((u8)((u16)y >> 8) << 1) & 0xF0) | (u8)((u8)((u16)x >> 8) >> 3)] & C_SHOT) return 0; }
   return 1;
 }
 u8 fx_new(u8 k, u8 x, u8 y, u8 t, u8 a) NONBANKED {
@@ -388,7 +386,8 @@ void main(void) NONBANKED {
   u16 i; u8 *p;
   disable_interrupts(); DISPLAY_OFF; cpu_fast();
   rs = 0xACE1; vrs = 0x1D2B;
-  for (p = (u8 *)0xC000, i = 0x500; i; i--) *p++ = 0;
+  for (p = (u8 *)0xC000, i = 0x900; i; i--) *p++ = 0;                      /* consoles start with rubbish in here */
+  for (p = (u8 *)0xDA00, i = 0x300; i; i--) *p++ = 0;
   for (i = 0; i < 8; i++) ((u8 *)0xFFE0)[i] = dma_code[i];
   _shadow_OAM_base = 0;
   for (VBK_REG = 1; ; VBK_REG = 0) { for (p = (u8 *)0x8000, i = 0x2000; i; i--) *p++ = 0; if (!(VBK_REG & 1)) break; }

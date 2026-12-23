@@ -5,12 +5,12 @@ cd "$(dirname "$0")"; mkdir -p build/obj build/gen dist
 ln -sfn "${GBDK_HOME:-$HOME/Library/Application Support/modretro-chromatic/toolchain/.local/gbdk}" build/gbdk      # lcc dislikes spaces
 PY="${PYTHON:-build/venv/bin/python}"; LCC=build/gbdk/bin/lcc
 [ -n "$NOGEN" ] || $PY tools/gen.py
-O=build/obj; N=250; [ "$1" = release ] && { N=6000; O=build/objr; mkdir -p $O; }
-cmp -s build/gen/assets.h build/gen/assets.old || { cp build/gen/assets.h build/gen/assets.old; rm -f build/obj/*.o build/objr/*.o; }
-CF="-Wa-l -Wl-m -Wl-j -Isrc -Ibuild/gen -Wf--max-allocs-per-node$N -Wf--opt-code-speed"; pids=()
+O=build/obj; N=250; [ -n "$PROF" ] && O=build/objp && mkdir -p $O; [ "$1" = release ] && { N=${ALLOCS:-3000}; O=build/objr; mkdir -p $O; }
+cmp -s build/gen/assets.h build/gen/assets.old || { cp build/gen/assets.h build/gen/assets.old; rm -f build/obj/*.o build/objr/*.o build/objp/*.o; }
+CF="-Wa-l -Wl-m -Wl-j -Isrc -Ibuild/gen -Wf--max-allocs-per-node$N -Wf--opt-code-speed${PROF:+ -DPROF}"; pids=()
 for f in src/*.c build/gen/*.c; do o=$O/$(basename "${f%.c}").o
   if [ ! -f "$o" ] || [ "$f" -nt "$o" ] || [ src/hb.h -nt "$o" ] || [ src/snd.h -nt "$o" ]; then $LCC $CF -c -o "$o" "$f" & pids+=($!); fi; done
 for p in "${pids[@]}"; do wait $p || exit 1; done
-$LCC -Wl-m -Wl-j -Wm-yt0x1B -Wm-yo32 -Wm-ya1 -Wm-yC -Wm-yS -Wm-yn"HIVEBREAK2" -Wl-b_DATA=0xc430 -o build/code.gbc $O/*.o
+$LCC -Wl-m -Wl-j -Wm-yt0x1B -Wm-yo32 -Wm-ya1 -Wm-yC -Wm-yS -Wm-yn"HIVEBREAK2" -Wl-b_DATA=0xc900 -o build/code.gbc $O/*.o
 $PY tools/pack.py build/code.gbc build/hivebreak2.gbc
 if [ "$1" = release ]; then cp build/hivebreak2.gbc dist/Hivebreak2.gbc; fi

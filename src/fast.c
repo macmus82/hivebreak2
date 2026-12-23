@@ -1,0 +1,993 @@
+#include "hb.h"
+/* The loops that run for every shot, bullet and alien in every frame, in assembly. All in the first bank.
+   High memory FFC0-FFCF is their scratch pad. */
+shot __at(0xC500) sh[NS]; u8 __at(0xC5C0) box[8]; bullet __at(0xC600) bu[NB]; alien __at(0xC700) en[NE]; u8 __at(0xDA00) fwa[256]; u8 __at(0xDB00) fwb[256]; u8 __at(0xDC00) fq[256];
+u8 __at(0xC430) et[16];
+u8 hitwall, sh_ev, bu_ev, fl_page, fl_go, fl_h, fl_t; u8 rot, shx, shy;
+
+/* A = speed, HL = place (low, high): adds a sixteenth of the speed. Out: HL two further, A = the new pixel. Uses DE */
+void adv1(void) __naked NONBANKED {
+  __asm
+    swap a
+    ld e, a
+    and a, #0x0F
+    bit 3, a
+    jr z, 1$
+    or a, #0xF0
+1$:
+    ld d, a
+    ld a, e
+    and a, #0xF0
+    add a, (hl)
+    ld (hl+), a
+    ld a, (hl)
+    adc a, d
+    ld (hl+), a
+    ret
+  __endasm;
+}
+
+/* bullets that fly: kinds 1-8. Leaves in ev: 1 out of time, 2 wall, 0x80+n alien n */
+void bullets_fly(void) __naked NONBANKED {
+  __asm
+    xor a
+    ld (_bu_ev), a
+    ld hl, #0xC600
+    ld b, #16
+1$:
+    ld a, (hl)
+    or a
+    jr z, 7$
+    cp a, #9
+    jr nc, 7$
+    push bc
+    ld c, l
+    ld a, l
+    add a, #7
+    ld l, a
+    dec (hl)
+    jr nz, 2$
+    ld a, c
+    add a, #15
+    ld l, a
+    ld (hl), #1
+    ld a, #1
+    ld (_bu_ev), a
+    ld a, c
+    add a, #7
+    ld l, a
+2$:
+    dec l
+    ld a, (hl-)
+    ld b, a                ; vy
+    ld a, (hl)
+    ld l, c
+    inc l
+    call _adv1
+    ldh (0xC0), a
+    ld a, b
+    call _adv1
+    ld e, a
+    add a, #6
+    and a, #0xF0
+    ld l, a
+    ldh a, (0xC0)
+    ld b, a
+    swap a
+    and a, #0x0F
+    or a, l
+    ld l, a
+    ld h, #0xC3
+    ld a, #2
+    bit 1, (hl)
+    jr nz, 4$
+    ld a, (_frames)
+    swap a
+    xor a, c
+    and a, #0x10
+    jr nz, 6$              ; aliens: every other frame is enough at this speed
+    ld a, b
+    push bc
+    call _scan
+    pop bc
+    cp a, #0xFF
+    jr z, 6$
+    or a, #0x80
+4$:
+    ld b, a
+    ld h, #0xC6
+    ld a, c
+    add a, #15
+    ld l, a
+    ld (hl), b
+    ld a, #1
+    ld (_bu_ev), a
+6$:
+    ld h, #0xC6
+    ld l, c
+    pop bc
+7$:
+    ld a, l
+    add a, #16
+    ld l, a
+    dec b
+    jr nz, 1$
+    ret
+  __endasm;
+}
+
+/* alien shots. box: x, y of both marines (y 240: can't be hit). Marks: 0x80 wall, 0x40 / 0x20 marine 0 / 1 */
+void shots_fly(void) __naked NONBANKED {
+  __asm
+    xor a
+    ld (_sh_ev), a
+    ld hl, #0xC500
+    ld b, #24
+1$:
+    ld a, (hl)
+    or a
+    jr z, 7$
+    push bc
+    ld c, l
+    ld a, l
+    add a, #7
+    ld l, a
+    dec (hl)
+    jr nz, 2$
+    ld l, c
+    ld (hl), #0
+    jr 6$
+2$:
+    dec l
+    ld a, (hl-)
+    ld b, a
+    ld a, (hl)
+    ld l, c
+    inc l
+    call _adv1
+    ldh (0xC0), a
+    ld a, b
+    call _adv1
+    ld e, a
+    add a, #6
+    and a, #0xF0
+    ld l, a
+    ldh a, (0xC0)
+    ld b, a
+    swap a
+    and a, #0x0F
+    or a, l
+    ld l, a
+    ld h, #0xC3
+    ld d, #0x80
+    bit 1, (hl)
+    jr nz, 4$
+    ld hl, #0xC5C0
+    ld d, #0x40
+    call 8$
+    jr c, 4$
+    ld l, #0xC2
+    ld d, #0x20
+    call 8$
+    jr nc, 6$
+4$:
+    ld h, #0xC5
+    ld l, c
+    ld a, (hl)
+    or a, d
+    ld (hl), a
+    ld a, #1
+    ld (_sh_ev), a
+6$:
+    ld h, #0xC5
+    ld l, c
+    pop bc
+7$:
+    ld a, l
+    add a, #8
+    ld l, a
+    dec b
+    jr nz, 1$
+    ret
+8$:                        ; carry: the point B, E is in the box at HL
+    ld a, b
+    sub a, (hl)
+    add a, #5
+    cp a, #10
+    ret nc
+    inc l
+    ld a, e
+    sub a, (hl)
+    add a, #7
+    cp a, #14
+    ret
+  __endasm;
+}
+
+/* one alien moves by its speed; walls stop it, each direction on its own. DE = the alien (32 bytes, never over a page) */
+void alien_go(void *e) __naked NONBANKED {
+  e;
+  __asm
+    ld h, d
+    ld a, e
+    add a, #15
+    ld l, a
+    ld a, (hl-)
+    ldh (0xC3), a          ; flags
+    ld a, (hl)
+    srl a
+    ldh (0xC2), a          ; reach
+    xor a
+    ld (_hitwall), a
+    ld a, e
+    add a, #8
+    ld l, a
+    ld a, (hl)
+    or a
+    jr z, 5$
+    call 9$
+    ld a, e
+    add a, #4
+    ld l, a
+    ld a, (hl+)
+    add a, c
+    ldh (0xC0), a
+    ld a, (hl)
+    adc a, b
+    ldh (0xC1), a
+    ld c, a
+    ldh a, (0xC2)
+    bit 7, b
+    jr z, 1$
+    cpl
+    inc a
+1$:
+    add a, c
+    swap a
+    and a, #0x0F
+    ld c, a
+    inc l
+    inc l
+    ld a, (hl)
+    and a, #0xF0
+    or a, c
+    ld l, a
+    ld h, #0xC3
+    ld a, (hl)
+    ld h, d
+    and a, #1
+    jr z, 3$
+    ldh a, (0xC3)
+    and a, #2
+    jr nz, 3$
+    ld a, #1
+    ld (_hitwall), a
+    jr 5$
+3$:
+    ld a, e
+    add a, #5
+    ld l, a
+    ldh a, (0xC1)
+    ld (hl-), a
+    ldh a, (0xC0)
+    ld (hl), a
+5$:
+    ld a, e
+    add a, #9
+    ld l, a
+    ld a, (hl)
+    or a
+    ret z
+    call 9$
+    ld a, e
+    add a, #6
+    ld l, a
+    ld a, (hl+)
+    add a, c
+    ldh (0xC0), a
+    ld a, (hl)
+    adc a, b
+    ldh (0xC1), a
+    bit 7, b
+    ld b, #2
+    jr z, 6$
+    ld b, #0xFC
+6$:
+    add a, b
+    and a, #0xF0
+    ld c, a
+    dec l
+    dec l
+    ld a, (hl)
+    swap a
+    and a, #0x0F
+    or a, c
+    ld l, a
+    ld h, #0xC3
+    ld a, (hl)
+    ld h, d
+    and a, #1
+    jr z, 7$
+    ldh a, (0xC3)
+    and a, #2
+    jr nz, 7$
+    ld a, (_hitwall)
+    or a, #2
+    ld (_hitwall), a
+    ret
+7$:
+    ld a, e
+    add a, #7
+    ld l, a
+    ldh a, (0xC1)
+    ld (hl-), a
+    ldh a, (0xC0)
+    ld (hl), a
+    ret
+9$:                        ; BC = A * 16, signed
+    swap a
+    ld c, a
+    and a, #0x0F
+    bit 3, a
+    jr z, 10$
+    or a, #0xF0
+10$:
+    ld b, a
+    ld a, c
+    and a, #0xF0
+    ld c, a
+    ret
+  __endasm;
+}
+
+/* all aliens that are on the move (want: 1 every frame, 2 every other frame). Walls met are noted in d */
+void aliens_move(void) __naked NONBANKED {
+  __asm
+    ld de, #0xC700
+    ld b, #0
+1$:
+    ld a, (de)
+    or a
+    jr z, 8$
+    ld h, d
+    ld a, e
+    add a, #30
+    ld l, a
+    ld a, (hl)
+    or a
+    jr z, 8$
+    dec a
+    jr z, 2$
+    ld a, (_frames)
+    and a, #1
+    jr z, 8$
+2$:
+    push bc
+    call _alien_go
+    ld a, (_hitwall)
+    or a
+    jr z, 3$
+    ld b, a
+    ld a, e
+    add a, #31
+    ld l, a
+    ld a, b
+    or a, (hl)
+    ld (hl), a
+3$:
+    pop bc
+    ld h, d
+    ld a, e
+    add a, #5
+    ld l, a
+    ld a, (hl+)
+    ld c, a                ; middle x
+    inc l
+    ld a, (hl)
+    ldh (0xC0), a
+    ld a, e
+    add a, #14
+    ld l, a
+    ld a, (hl)
+    srl a
+    cpl
+    inc a
+    ld h, a
+    ldh a, (0xC0)
+    add a, h
+    ld h, #0xC4
+    push af
+    ld a, b
+    ld l, a
+    ld (hl), c
+    add a, #16
+    ld l, a
+    pop af
+    ld (hl), a
+8$:
+    inc b
+    ld a, e
+    add a, #32
+    ld e, a
+    jr nc, 1$
+    inc d
+    ld a, d
+    cp a, #0xC9
+    jr nz, 1$
+    ret
+  __endasm;
+}
+
+/* copies an alien, DE to BC (both on 32-byte lines): work on one at a fixed place is twice as quick */
+void copy32(const void *from, void *to) __naked NONBANKED {
+  from; to;
+  __asm
+    ld h, d
+    ld l, e
+    ld d, b
+    ld e, c
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ld a, (hl+)
+    ld (de), a
+    inc e
+    ret
+  __endasm;
+}
+
+/* Every fourth alien in turn: does it touch a neighbour (apart) or a marine (bite)? er+16: its reach, 0 = harmless now.
+   box+4: middle x, y of both marines, y 0 = can't be hurt */
+void apart(u8 i, u8 j); void bite(u8 i, u8 m);
+void aliens_touch(void) __naked NONBANKED {
+  __asm
+    ld a, (_frames)
+    add a, #2
+    and a, #3
+    ld c, a
+1$:
+    ld h, #0xC4
+    ld a, c
+    add a, #0x30
+    ld l, a
+    ld a, (hl)
+    or a
+    jr z, 9$
+    ld d, a
+    ld a, (_frames)
+    srl a
+    srl a
+    add a, c
+    and a, #15
+    cp a, c
+    jr z, 4$
+    ld e, a
+    add a, #0x20
+    ld l, a
+    ld a, (hl)
+    or a
+    jr z, 4$
+    ld a, d
+    add a, a
+    ld b, a
+    ld l, e
+    ld a, (hl)
+    ld l, c
+    sub a, (hl)
+    add a, d
+    cp a, b
+    jr nc, 4$
+    set 4, e
+    set 4, l
+    ld a, (hl)
+    ld l, e
+    sub a, (hl)
+    add a, d
+    cp a, b
+    jr nc, 4$
+    ld a, e
+    and a, #15
+    ld e, a
+    ld a, c
+    push bc
+    push de
+    call _apart
+    pop de
+    pop bc
+4$:
+    ld hl, #0xC5C4
+    call 7$
+    ld e, #0
+    call c, 8$
+    ld hl, #0xC5C6
+    call 7$
+    ld e, #1
+    call c, 8$
+9$:
+    ld a, c
+    add a, #4
+    ld c, a
+    cp a, #16
+    jr c, 1$
+    ret
+7$:                        ; carry: alien C touches the marine at HL
+    ld a, (hl+)
+    ld e, a
+    ld a, (hl)
+    or a
+    ret z
+    ld b, a
+    ld h, #0xC4
+    ld l, c
+    ld a, d
+    add a, a
+    ld (_z_t), a
+    ld a, e
+    sub a, (hl)
+    add a, d
+    ld e, a
+    ld a, (_z_t)
+    dec a
+    cp a, e
+    ccf
+    ret nc
+    set 4, l
+    ld a, b
+    sub a, (hl)
+    add a, d
+    ld e, a
+    ld a, (_z_t)
+    dec a
+    cp a, e
+    ccf
+    ret
+8$:
+    ld a, c
+    push bc
+    push de
+    call _bite
+    pop de
+    pop bc
+    ret
+  __endasm;
+}
+u8 z_t;
+
+/* The way to the marines from every cell: a flood from their feet, eight cells a frame. Two maps take turns: one is read
+   while the other is filled. fl_page: the high byte of the one being filled */
+void flow_run(void) __naked NONBANKED {
+  __asm
+    ld b, #8
+1$:
+    ld a, (_fl_h)
+    ld hl, #_fl_t
+    cp a, (hl)
+    jr z, 9$
+    ld l, a
+    inc a
+    ld (_fl_h), a
+    ld h, #0xDC
+    ld c, (hl)             ; the cell
+    ld a, (_fl_page)
+    ld d, a
+    ld a, c
+    sub a, #16
+    jr c, 2$
+    ld e, #0
+    call 7$
+2$:
+    ld a, c
+    add a, #16
+    cp a, #224
+    jr nc, 3$
+    ld e, #4
+    call 7$
+3$:
+    ld a, c
+    inc a
+    ld e, a
+    and a, #15
+    ld a, e
+    jr z, 4$
+    ld e, #2
+    call 7$
+4$:
+    ld a, c
+    and a, #15
+    jr z, 5$
+    ld a, c
+    dec a
+    ld e, #6
+    call 7$
+5$:
+    dec b
+    jr nz, 1$
+    ret
+9$:
+    xor a
+    ld (_fl_go), a
+    ret
+7$:                        ; A: a neighbour, E: the way back
+    ld l, a
+    ld h, d
+    ld a, (hl)
+    inc a
+    ret nz
+    ld h, #0xC3
+    ld a, (hl)
+    and a, #5
+    ret nz
+    ld h, d
+    ld (hl), e
+    ld e, l
+    ld a, (_fl_t)
+    ld l, a
+    inc a
+    ld (_fl_t), a
+    ld h, #0xDC
+    ld (hl), e
+    ret
+  __endasm;
+}
+
+/* puts all aliens into the sprite table, starting with another one each frame, so that on a crowded line everyone gets a turn */
+void aliens_draw(void) __naked NONBANKED {
+  __asm
+    ld a, (_on)
+    add a, a
+    add a, a
+    ld e, a
+    ld d, #0xC0
+    ld a, (_rot)
+    ld h, #0xC7
+    bit 3, a
+    jr z, 1$
+    inc h
+1$:
+    and a, #7
+    swap a
+    add a, a
+    ld l, a
+    ld b, #16
+2$:
+    ld a, (hl)
+    or a
+    jp z, 20$
+    push hl
+    ld a, l
+    add a, #16
+    ld l, a
+    ld a, (hl+)
+    or a
+    jp z, 19$
+    ldh (0xC4), a          ; colours
+    ld a, (hl+)
+    ldh (0xC5), a          ; first piece
+    ld a, (hl)
+    ldh (0xC6), a          ; size
+    ld a, l
+    sub a, #13
+    ld l, a
+    ld a, (_shx)
+    ld c, a
+    ld a, (hl+)
+    sub a, c
+    ld c, a
+    add a, #20
+    cp a, #200
+    jr nc, 19$
+    ld a, c
+    ldh (0xC7), a          ; x on the screen
+    inc l
+    ld a, (_shy)
+    ld c, a
+    ld a, (hl)
+    sub a, c
+    add a, #8
+    cp a, #168
+    jr nc, 19$
+    ldh (0xC8), a          ; y + 8
+    ldh a, (0xC6)          ; dx, dy, across, down of this size
+    add a, a
+    add a, a
+    ld c, a
+    push bc
+    ld b, #0
+    ld hl, #_z_box
+    add hl, bc
+    pop bc
+    ldh a, (0xC7)
+    add a, (hl)
+    ldh (0xC7), a
+    inc hl
+    ldh a, (0xC8)
+    add a, (hl)
+    ldh (0xC8), a
+    inc hl
+    ld a, (hl+)
+    ldh (0xC9), a
+    ld h, (hl)             ; H: rows
+    ld a, e                ; room for eight more at most
+    cp a, #132
+    jr nc, 19$
+3$:
+    ldh a, (0xC9)
+    ld l, a                ; L: across
+    ldh a, (0xC7)
+    ld c, a
+4$:
+    ldh a, (0xC8)
+    ld (de), a
+    inc e
+    ld a, c
+    ld (de), a
+    add a, #8
+    ld c, a
+    inc e
+    ldh a, (0xC5)
+    ld (de), a
+    add a, #2
+    ldh (0xC5), a
+    inc e
+    ldh a, (0xC4)
+    ld (de), a
+    inc e
+    dec l
+    jr nz, 4$
+    dec h
+    jr z, 19$
+    ldh a, (0xC8)
+    add a, #16
+    ldh (0xC8), a
+    jr 3$
+19$:
+    pop hl
+20$:
+    ld a, l
+    add a, #32
+    ld l, a
+    jr nc, 21$
+    ld a, h
+    xor a, #0x0F
+    ld h, a
+21$:
+    dec b
+    jp nz, 2$
+    ld a, e
+    srl a
+    srl a
+    ld (_on), a
+    ret
+  __endasm;
+}
+/* x, y from the feet (y less 8), pieces across, pieces down */
+const u8 z_box[20] = { 4, (u8)-3, 1, 1,  0, (u8)-4, 2, 1,  0, (u8)-19, 2, 2,  (u8)-4, (u8)-14, 3, 2,  (u8)-8, (u8)-16, 4, 2 };
+
+/* bullets with one plain picture */
+void bullets_draw(void) __naked NONBANKED {
+  __asm
+    ld a, (_on)
+    add a, a
+    add a, a
+    ld e, a
+    ld d, #0xC0
+    ld hl, #0xC600
+    ld b, #16
+1$:
+    ld a, (hl)
+    or a
+    jr z, 3$
+    ld a, e
+    cp a, #160
+    jr nc, 9$
+    ld c, l
+    ld a, l
+    add a, #13
+    ld l, a
+    ld a, (hl-)
+    or a
+    jr z, 2$
+    ldh (0xC4), a
+    inc l
+    inc l
+    ld a, (hl)
+    ldh (0xC5), a
+    ld a, c
+    add a, #2
+    ld l, a
+    ld a, (_shx)
+    cpl
+    add a, #5
+    add a, (hl)            ; x - shx + 4
+    cp a, #172
+    jr nc, 2$
+    ldh (0xC6), a
+    inc l
+    inc l
+    ld a, (_shy)
+    cpl
+    add a, #9
+    add a, (hl)
+    cp a, #160
+    jr nc, 2$
+    ld (de), a
+    inc e
+    ldh a, (0xC6)
+    ld (de), a
+    inc e
+    ldh a, (0xC4)
+    ld (de), a
+    inc e
+    ldh a, (0xC5)
+    ld (de), a
+    inc e
+2$:
+    ld l, c
+3$:
+    ld a, l
+    add a, #16
+    ld l, a
+    dec b
+    jr nz, 1$
+9$:
+    ld a, e
+    srl a
+    srl a
+    ld (_on), a
+    ret
+  __endasm;
+}
+void shots_draw(void) __naked NONBANKED {
+  __asm
+    ld a, (_on)
+    add a, a
+    add a, a
+    ld e, a
+    ld d, #0xC0
+    ld a, (_shot_t)
+    ldh (0xC4), a
+    ld hl, #0xC500
+    ld b, #24
+1$:
+    ld a, (hl)
+    or a
+    jr z, 3$
+    ld a, e
+    cp a, #160
+    jr nc, 9$
+    ld c, l
+    inc l
+    inc l
+    ld a, (_shx)
+    cpl
+    add a, #5
+    add a, (hl)
+    cp a, #172
+    jr nc, 2$
+    ldh (0xC6), a
+    inc l
+    inc l
+    ld a, (_shy)
+    cpl
+    add a, #9
+    add a, (hl)
+    cp a, #160
+    jr nc, 2$
+    ld (de), a
+    inc e
+    ldh a, (0xC6)
+    ld (de), a
+    inc e
+    ldh a, (0xC4)
+    ld (de), a
+    inc e
+    ld a, #7
+    ld (de), a
+    inc e
+2$:
+    ld l, c
+3$:
+    ld a, l
+    add a, #8
+    ld l, a
+    dec b
+    jr nz, 1$
+9$:
+    ld a, e
+    srl a
+    srl a
+    ld (_on), a
+    ret
+  __endasm;
+}
+u8 shot_t;

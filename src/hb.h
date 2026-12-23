@@ -6,6 +6,12 @@
 typedef uint8_t u8; typedef int8_t i8; typedef uint16_t u16; typedef int16_t i16; typedef uint32_t u32;
 typedef struct { u8 bank; const u8 *p; } far_t;
 #include "assets.h"
+#define ART(n) B_##n, A_##n              /* bank and address of a piece of art, always together */
+#ifdef PROF
+#define FN                             /* lets the profiler see the small functions */
+#else
+#define FN static
+#endif
 
 /* ---------------------------------------------------------------- fixed pages (the interrupt and the asm loops like them) */
 extern u8 __at(0xC000) oam[160];
@@ -27,7 +33,7 @@ extern u8 __at(0xC420) er[16];
 #define C_SLOW 64
 
 /* ---------------------------------------------------------------- video */
-extern volatile u8 ready, frames; extern u8 vq_n, vq_h, vq_left, mq_n, pal_new, hud_new, scx, scy, wy, lcdc_v, late;
+extern volatile u8 ready, frames; extern u8 vq_n, vq_h, vq_left, mq_n, pal_new, hud_new, hud_go, scx, scy, wy, lcdc_v, late;
 #define P_BG 1
 #define P_OB 2
 void vq(u8 bank, u16 src, u16 dst, u8 n);          /* dst: bit 0 set = vram bank 1 */
@@ -75,12 +81,12 @@ extern marine pl[2]; extern u8 cur;                          /* cur: the marine 
 
 /* ---------------------------------------------------------------- aliens */
 #define NE 16
-typedef struct {
+typedef struct {                                             /* 32 bytes; src/fast.c knows these places */
   u8 kind, st, t, dir; u16 x, y; i8 vx, vy; i16 hp;          /* speed in sixteenths of a pixel */
-  u8 an, shown, cell, sz, pal, r, flags;
-  u8 flash, stun, burn, cold, shock, a, b, c, tag;
+  u8 an, shown, r, flags, at, tile, sz, pal;                 /* at: colours, 0 = not drawn */
+  u8 flash, stun, burn, cold, shock, a, b, c, tag, cell, want, d;
 } alien;
-extern alien en[NE]; extern u8 en_n;
+extern alien __at(0xC700) en[NE]; extern u8 en_n;
 #define F_PLATE 1                                            /* nothing gets through the front */
 #define F_FLY   2
 #define F_HEAVY 4
@@ -90,12 +96,12 @@ extern alien en[NE]; extern u8 en_n;
 
 /* ---------------------------------------------------------------- shots */
 #define NB 16
-enum { B_NONE, B_TRACE, B_PELLET, B_FLAME, B_SAW, B_ROCKET, B_FROST, B_BALL, B_STICK, B_SHARD, B_PATCH, B_ROD };
-typedef struct { u8 k; u16 x, y; i8 vx, vy; u8 t, dmg, own, hits, a, last; } bullet;
-extern bullet bu[NB];
+enum { B_NONE, B_TRACE, B_PELLET, B_SHARD, B_FLAME, B_FROST, B_ROCKET, B_SAW, B_BALL, B_STICK, B_PATCH, B_ROD };      /* the first eight fly */
+typedef struct { u8 k; u16 x, y; i8 vx, vy; u8 t, dmg, own, hits, a, last, tile, at, ev; } bullet;      /* 16 bytes */
+extern bullet __at(0xC600) bu[NB];
 #define NS 24
 typedef struct { u8 k; u16 x, y; i8 vx, vy; u8 t; } shot;
-extern shot sh[NS]; extern u8 sh_n;
+extern shot __at(0xC500) sh[NS]; extern u8 __at(0xC5C0) box[8];
 #define NF 14
 enum { X_NONE, X_MUZ, X_SPARK, X_GORE, X_BIT, X_SMOKE, X_RING, X_ZAP, X_BOOM, X_TEXT, X_STEAM };
 typedef struct { u8 k, x, y, t, a; } effect;
@@ -132,7 +138,11 @@ u8 cell_get(u8 n); void cell_free(u8 c, u8 n);
 extern u8 camx, camy, room_bank, light_st, light_t, shake, gate, area, hard, slow_t, stop_t;
 extern u8 mt[896], ma[896];
 void room_load(u8 n) BANKED; void room_step(void) BANKED; void gates_set(u8 shut) BANKED; void room_light(u8 st) BANKED; void flash(u8 st, u8 t);
-void prop_hit(u8 c, u8 dmg) BANKED; void splat(u8 x, u8 y) BANKED; void flow_step(void) BANKED; extern u8 flow[256];
+void prop_hit(u8 c, u8 dmg) BANKED; void splat(u8 x, u8 y) BANKED; void flow_step(void) BANKED;
+extern u8 hitwall, sh_ev, bu_ev, fl_page, fl_go, fl_h, fl_t, rot, shx, shy, shot_t; extern u8 __at(0xDC00) fq[256];
+#define flow ((u8 *)((u16)(fl_page ^ 1) << 8))             /* the finished map: which way to go from each cell */
+void bullets_fly(void); void shots_fly(void); void alien_go(void *e); void aliens_move(void); void aliens_touch(void); void copy32(const void *from, void *to);
+extern u8 __at(0xC430) et[16];        /* reach of the aliens that bite now */ void flow_run(void); void aliens_draw(void); void bullets_draw(void); void shots_draw(void);
 void fade_out(void) BANKED; void fade_in(void) BANKED;
 void draw(void) BANKED; void hud_init(void) BANKED; void hud_step(void) BANKED; void say(const char *s, u8 t) BANKED;
 void quake(u8 n);

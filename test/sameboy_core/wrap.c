@@ -37,7 +37,7 @@ void m_idle(M *m, int lo, int hi) { m->lo = lo; m->hi = hi; }
    9 lines with more than ten, 10 frames looked at, 11 frames the game took too long for, 12 tile blocks copied outside
    the blank, 13 video work that took longer than one blank */
 typedef void (*hook_t)(void);
-static unsigned w[16]; static int at_snd = -1, at_hook = -1, at_vsync = -1; static hook_t hook; static unsigned v_last; static int busy; static unsigned dirt;
+static unsigned w[16]; static unsigned hist[64]; static int at_snd = -1, at_hook = -1, at_vsync = -1; static hook_t hook; static unsigned v_last; static int busy; static unsigned dirt;
 static bool wr(GB_gameboy_t *gb, uint16_t a, uint8_t v) {
   int k = -1;
   if (a >= 0x8000 && a < 0xA000) { GB_display_sync(gb); if (gb->vram_write_blocked) k = 0; }
@@ -52,18 +52,27 @@ static void ex(GB_gameboy_t *gb, uint16_t a, uint8_t op) {
   if ((a >= 0x8000 && a < 0xFF80) || op == 0xFF) w[6]++;
   if (dirt && a == 0x100) { size_t n; uint16_t b; uint8_t *p = GB_get_direct_access(gb, GB_DIRECT_ACCESS_RAM, &n, &b); for (; n; n--) { dirt = dirt*1103515245u+12345u; *p++ = dirt >> 16; } p = GB_get_direct_access(gb, GB_DIRECT_ACCESS_HRAM, &n, &b); for (; n; n--) { dirt = dirt*1103515245u+12345u; *p++ = dirt >> 16; } dirt = 0; }
   if (a == at_snd) { int l = gb->current_line; if (l < 144) { w[13]++; l += 154; } if (l > (int)w[7]) w[7] = l; }
-  if (at_hook >= 0 && a == (at_hook & 0xFFFF) && (a < 0x4000 || gb->mbc_rom_bank == at_hook >> 16)) { M *m = GB_get_user_data(gb); w[10]++; if (busy && m->vbl-v_last > 1) w[11] += m->vbl-v_last-1; v_last = m->vbl; busy = 1; if (hook) hook(); }
+  if (at_hook >= 0 && a == (at_hook & 0xFFFF) && (a < 0x4000 || gb->mbc_rom_bank == at_hook >> 16)) { M *m = GB_get_user_data(gb); { int q = ((int)m->vbl-(int)v_last-1)*154+(gb->current_line+10)%154; if (busy && q >= 0) hist[q/11 > 63 ? 63 : q/11]++; } w[10]++; if (busy && m->vbl-v_last > 1) w[11] += m->vbl-v_last-1; v_last = m->vbl; busy = 1; if (hook) hook(); }
 }
 /* how many sprites share a line, as the console counts them */
 void m_lines(M *m) {
   int n[144] = { 0 }, i, y, t = 0; for (i = 0; i < 40; i++) { int o = m->gb.oam[i*4]-16; for (y = o; y < o+16; y++) if (y >= 0 && y < 144) n[y]++; }
   for (i = 0; i < 144; i++) { if (n[i] > (int)w[8]) w[8] = n[i]; if (n[i] > 10) t++; } w[9] += t;
 }
-unsigned *m_watch(M *m, int snd, int hk, hook_t f) { memset(w, 0, sizeof w); w[5] = 0xE000; at_snd = snd; at_hook = hk; hook = f; busy = 0; GB_set_write_memory_callback(&m->gb, wr); GB_set_execution_callback(&m->gb, ex); return w; }
+/* how long each step of the game took, in pieces of 11 screen lines (14 pieces are one frame) */
+unsigned *m_hist(void) { return hist; }
+unsigned *m_watch(M *m, int snd, int hk, hook_t f) { memset(w, 0, sizeof w); memset(hist, 0, sizeof hist); w[5] = 0xE000; at_snd = snd; at_hook = hk; hook = f; busy = 0; GB_set_write_memory_callback(&m->gb, wr); GB_set_execution_callback(&m->gb, ex); return w; }
 /* a console wakes up with rubbish in its memory: fill it at the moment the game starts. Call before running */
 void m_dirty(M *m, unsigned seed) { dirt = seed; GB_set_execution_callback(&m->gb, ex); size_t n; uint16_t b; uint8_t *p = GB_get_direct_access(&m->gb, GB_DIRECT_ACCESS_CART_RAM, &n, &b); unsigned r = seed; for (; n; n--) { r = r*1103515245u+12345u; *p++ = r >> 16; } }
 
-/* where the time goes: machine cycles by place in the cartridge (bank*0x4000+offset), split into what runs outside the interrupts and in them */
-static uint32_t *prof; static unsigned p_at; static uint64_t p_t; static M *p_m;
-static void pex(GB_gameboy_t *gb, uint16_t a, uint8_t op) { M *m = GB_get_user_data(gb); uint64_t t = m->cyc; (void)op; if (prof && p_at < 0x400000) prof[p_at] += (unsigned)(t-p_t); p_t = t; p_at = a < 0x4000 ? a : a < 0x8000 ? gb->mbc_rom_bank*0x4000+(a & 0x3FFF) : 0x400000; }
-void m_prof(M *m, uint32_t *p, int n) { int t = m->vbl+n; prof = p; p_at = 0x400000; m->cyc = 0; p_t = 0; GB_set_execution_callback(&m->gb, pex); while (m->vbl < t) m->cyc += GB_run(&m->gb); prof = 0; }
+/* where the time goes: cycles by place in the cartridge (bank*0x4000+offset). Only steps of the game that took longer than
+   `over` cycles are counted (0: all). fr: where the main loop goes to wait */
+static uint32_t *prof; static unsigned p_at, p_n, p_over, p_fr, p_sum, p_steps; static uint64_t p_t; static unsigned (*p_buf)[2];
+static void pex(GB_gameboy_t *gb, uint16_t a, uint8_t op) {
+  M *m = GB_get_user_data(gb); uint64_t t = m->cyc; (void)op;
+  if (p_at < 0x400000 && p_n < 400000) { p_buf[p_n][0] = p_at; p_buf[p_n++][1] = (unsigned)(t-p_t); p_sum += (unsigned)(t-p_t); }
+  p_t = t; p_at = a < 0x4000 ? a : a < 0x8000 ? gb->mbc_rom_bank*0x4000+(a & 0x3FFF) : 0x400000;
+  if (a == p_fr) { if (p_sum > p_over) { unsigned i; for (i = 0; i < p_n; i++) prof[p_buf[i][0]] += p_buf[i][1]; p_steps++; } p_n = p_sum = 0; }
+  else if (gb->io_registers[GB_IO_LY] == 144 && !p_n) p_sum = 0;
+}
+int m_prof(M *m, uint32_t *p, int n, int over, int fr) { int t = m->vbl+n; if (!p_buf) p_buf = malloc(400000*8); prof = p; p_at = 0x400000; m->cyc = 0; p_t = 0; p_over = over; p_fr = fr; p_n = p_sum = p_steps = 0; GB_set_execution_callback(&m->gb, pex); while (m->vbl < t) m->cyc += GB_run(&m->gb); return p_steps; }

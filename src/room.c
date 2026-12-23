@@ -2,7 +2,7 @@
 #include "hb.h"
 #include "snd.h"
 /* The room: loading its picture, its light, gates, things that break, stains, the way to the marines, and who comes in. */
-u8 camx, camy, room_bank, light_st, light_t, shake, gate, area, hard, slow_t, stop_t; u8 mt[896], ma[896]; u8 flow[256];
+u8 camx, camy, room_bank, light_st, light_t, shake, gate, area, hard, slow_t, stop_t; u8 mt[896], ma[896];
 u8 room_n, room_shut, wave_left, wave_t; u8 spawn_q[16], spawn_n, spawn_t;
 static u8 light_now, light_c, pr_n, pr_c[24], pr_h[24], brk[8], brk_n, boom_q[4], boom_n, boom_t, bolt;
 static const u16 hud_pal[4] = { 0x3187, 0x0C62, 0x1E9F, 0x6FBF };
@@ -10,8 +10,8 @@ static const u16 hud_pal[4] = { 0x3187, 0x0C62, 0x1E9F, 0x6FBF };
 void room_light(u8 st) BANKED { if (st == light_now) return; light_now = st; copy_far(room_bank, (u8 *)(0x6300+(st << 6)), bgp, 56); memcpy(bgp+56, hud_pal, 8); pal_new |= P_BG; vq_left = vq_left > 20 ? vq_left-20 : 0; }
 
 /* ---------------------------------------------------------------- fades: the picture is never changed while it can be seen */
-static u8 dim(u8 v, u8 k) { return (v*k) >> 3; }
-static void fade(u8 k) {
+FN u8 dim(u8 v, u8 k) { return (v*k) >> 3; }
+FN void fade(u8 k) {
   u8 i; u16 c, *p = (u16 *)bgp; static u16 full[64];
   if (k == 255) { memcpy(full, bgp, 128); return; }
   for (i = 0; i != 64; i++) { c = full[i]; p[i] = dim(c & 31, k) | (u16)dim((c >> 5) & 31, k) << 5 | (u16)dim((c >> 10) & 31, k) << 10; }
@@ -21,7 +21,7 @@ void fade_out(void) BANKED { u8 k; fade(255); for (k = 7; k != 255; k--) { on = 
 void fade_in(void) BANKED { u8 k; fade(255); for (k = 0; k != 9; k++) { on = 0; draw(); fade(k); frame(); } }
 
 /* ---------------------------------------------------------------- loading: only while everything is black */
-static void tiles_in(u8 bank, u16 src, u16 n, u16 first) {      /* background tiles first..first+n */
+FN void tiles_in(u8 bank, u16 src, u16 n, u16 first) {      /* background tiles first..first+n */
   u8 k; u16 d;
   while (n) {
     k = 16-(first & 15); if (k > n) k = n;
@@ -33,8 +33,8 @@ static void tiles_in(u8 bank, u16 src, u16 n, u16 first) {      /* background ti
 static const u8 dx_[4] = { 14, 30, 14, 0 }, dy_[4] = { 0, 12, 26, 12 }, dw_[4] = { 4, 2, 4, 2 };       /* the gates' tiles */
 static const u8 dc_[4][2] = { { 0x07, 0x08 }, { 0x6F, 0x7F }, { 0xD7, 0xD8 }, { 0x60, 0x70 } };
 static u8 gate_b[16];
-static void put(u16 o, u8 t, u8 a) { mt[o] = t; ma[o] = a; mq(0x9800+o, t, a); }
-static void gate_put(u8 g, u8 shut) {
+FN void put(u16 o, u8 t, u8 a) { mt[o] = t; ma[o] = a; mq(0x9800+o, t, a); }
+FN void gate_put(u8 g, u8 shut) {
   u8 i, x = 0; u16 o = (u16)dy_[g]*32+dx_[g]; const u8 *s = gate_b;
   copy_far(room_bank, (u8 *)(0x6A00+(shut ? 0 : 64)+(g << 4)), gate_b, 16);
   for (i = 0; i != 8; i++) { put(o+x, s[0], s[1]); s += 2; if (++x == dw_[g]) { x = 0; o += 32; } }
@@ -52,7 +52,7 @@ void room_load(u8 n) BANKED {
   memset(cm, 3, 256); copy_far(room_bank, (u8 *)0x6500, cm, 224);
   for (pr_n = 0, k = 0x6600; pr_n != 24; pr_n++, k += 40) { c = peek_far(room_bank, k); if (c == 255) break; pr_c[pr_n] = c; pr_h[pr_n] = cm[c] & C_TANK ? 5 : 14; }
   for (i = 0; i != 24; i++) sp_o[i] = 0xFFFF;
-  sp_i = brk_n = boom_n = 0; light_now = 255; light_st = light_t = 0; memset(flow, 255, 256); room_shut = 0;
+  sp_i = brk_n = boom_n = 0; light_now = 255; light_st = light_t = 0; memset((u8 *)0xDA00, 255, 512); fl_page = 0xDA; fl_go = 0; room_shut = 0;
   for (i = 0; i != 4; i++) gate_put(i, !(gate & (1 << i))), frame();
   memset(sh, 0, sizeof(shot)*NS); memset(fx, 0, sizeof(effect)*NF); memset(it, 0, sizeof(item)*NP);
   room_light(0); b0 = 0; p = &b0; p;
@@ -64,7 +64,7 @@ void prop_hit(u8 c, u8 dmg) BANKED {
   if (pr_h[i] > dmg) { pr_h[i] -= dmg; return; }
   pr_h[i] = 0; if (brk_n < 8) brk[brk_n++] = i;
 }
-static void prop_break(u8 i) {
+FN void prop_break(u8 i) {
   static u8 b[40]; u8 c = pr_c[i], x = (c << 4)+8, y = (c & 0xF0)+8, n, k = cm[c]; const u8 *p = b+2; u16 o; item *q = it;
   copy_far(room_bank, (u8 *)(0x6600+(u16)i*40), b, 40); cm[c] = 0;
   for (n = b[1]; n; n--, p += 4) { o = (p[0] | (u16)p[1] << 8)-0x9800; put(o, p[2], p[3]); }
@@ -89,23 +89,18 @@ void splat(u8 x, u8 y) BANKED {
 }
 
 /* ---------------------------------------------------------------- the way to the nearest marine from every cell, a few cells a frame */
-static u8 fw[256], fq[256], fh, ft_, fgo;
+static u8 fl_was;
 void flow_step(void) BANKED {
-  u8 n = 12, c, a;
-  if (!fgo) { memset(fw, 255, 224); fh = 0; ft_ = 1; marine *q = pl+cur; c = (PYH(q) & 0xF0) | (PXH(q) >> 4); fq[0] = c; fw[c] = 8; fgo = 1; if (co && pl[cur^1].act < A_DOWN) { q = pl+(cur^1); c = (PYH(q) & 0xF0) | (PXH(q) >> 4); if (fw[c] == 255) { fw[c] = 8; fq[1] = c; ft_ = 2; } } return; }
-  while (n && fh != ft_) {
-    c = fq[fh++];
-    a = c-16; if (c > 15 && fw[a] == 255 && !(cm[a] & (C_WALK | C_BAD))) { fw[a] = 0; fq[ft_++] = a; }
-    a = c+16; if (a < 224 && fw[a] == 255 && !(cm[a] & (C_WALK | C_BAD))) { fw[a] = 4; fq[ft_++] = a; }
-    a = c+1; if ((a & 15) && fw[a] == 255 && !(cm[a] & (C_WALK | C_BAD))) { fw[a] = 2; fq[ft_++] = a; }
-    a = c-1; if ((c & 15) && fw[a] == 255 && !(cm[a] & (C_WALK | C_BAD))) { fw[a] = 6; fq[ft_++] = a; }
-    n--;
-  }
-  if (fh == ft_) { memcpy(flow, fw, 224); fgo = 0; }
+  u8 c, *w; marine *q;
+  if (fl_go) { flow_run(); if (!fl_go) { fl_page ^= 1; fl_was = 1; } return; }
+  if (fl_was) { fl_was = 0; memset((u8 *)((u16)fl_page << 8), 255, 112); return; }                   /* wiping the old map takes two turns */
+  w = (u8 *)((u16)fl_page << 8); memset(w+112, 255, 112);
+  q = pl+cur; c = (PYH(q) & 0xF0) | (PXH(q) >> 4); fq[0] = c; w[c] = 8; fl_h = 0; fl_t = 1; fl_go = 1;
+  if (co && pl[cur^1].act < A_DOWN) { q = pl+(cur^1); c = (PYH(q) & 0xF0) | (PXH(q) >> 4); if (w[c] == 255) { w[c] = 8; fq[1] = c; fl_t = 2; } }
 }
 
 /* ---------------------------------------------------------------- each frame */
-static void items_step(void) {
+FN void items_step(void) {
   u8 i, j; item *q = it; marine *m;
   for (i = 0; i != NP; i++, q++) {
     if (!q->k) continue;
@@ -121,7 +116,7 @@ static void items_step(void) {
     }
   }
 }
-static void spawns(void) {
+FN void spawns(void) {
   u8 n = 10, c, x, y, d; if (!spawn_n) return; if (spawn_t) { spawn_t--; return; }
   if (en_n > 11) return;
   while (n) {
