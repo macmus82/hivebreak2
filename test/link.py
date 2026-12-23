@@ -1,7 +1,8 @@
 """Two consoles, one cable: connect through the menus, a bot on each side, and compare the whole simulation at every step.
-usage: link.py seed ppm frames out.png [camp|stand|rush] [god] [swap] [hard] [area=N] [cut=N] [down] [skip] [quick]
+usage: link.py seed ppm frames out.png [camp|stand|rush] [god] [swap] [hard] [area=N] [depth=N] [charge] [cut=N] [down] [skip] [quick]
 ppm: how far the second console's crystal is off; cut: pull the cable after so many frames; down: one lies down and is lifted; skip: rooms open by themselves;
-quick: both fire until the gun runs hot and time their reloads"""
+quick: both fire until the gun runs hot and time their reloads; charge: the Skyfire is ready again every five seconds;
+depth=6: the giant of that area, brought to its storms sooner"""
 import sys, time
 from bot import *
 t0 = time.time(); seed, ppm, N, out = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]; opt = sys.argv[5:]; val = lambda n, d=0: next((int(o.split('=')[1]) for o in opt if o.startswith(n+'=')), d)
@@ -25,7 +26,7 @@ if not a.get('co') or not b.get('co'): fail('no link'); sheet(I, 2, out, 2); sys
 P1, P2 = (a, b) if a.get('me') == 0 else (b, a)
 first = val('area')
 if first:                                                    # a saved game for two that starts at this area
-    d = [0, 0, first, int('hard' in opt), 0, 2, 1, *range(6), 0, 1, 6, 6, 6, 6, 0, *[0]*12, 60, 0, 255, 15, (1 << first-1) & 255 and ((1 << first-1)-1) & 255 or 255, 0, 10, 0, 5, 0, 0]
+    d = [0, 0, first, int('hard' in opt), val('depth'), 2, 1, *range(6), 0, 1, 6, 6, 6, 6, 0, *[0]*12, 60, 0, 255, 15, (1 << first-1) & 255 and ((1 << first-1)-1) & 255 or 255, 0, 10, 0, 5, 0, 0]
     for g in T:
         for i, v in enumerate(d): g.set('sv', v, i)
 both(100)
@@ -40,7 +41,7 @@ L.m_noise(val('noise'))
 # what the simulation owns: struct arrays without the fields that only the picture uses
 F = {n: fields(t) for n, t in (('pl', 'marine'), ('en', 'alien'), ('bu', 'bullet'), ('it', 'item'), ('hp_', 'helper'))}; NUM = dict(pl=2, en=16, bu=16, it=6, hp_=2)
 VIS = dict(en=('shown', 'an', 'at', 'tile', 'cell', 'pal', 'flash'), bu=('tile', 'at'), pl=(), it=('a',), hp_=())
-SINGLE = [('rs', 2), ('cores', 2), ('marks', 12), ('secs', 2), ('owned', 2), ('logs', 2), ('kills', 2), ('en_n', 1), ('bo_hp', 2), ('b_st', 1), ('b_i', 1), ('b_t', 1), ('bo_x', 1), ('bo_y', 1), ('bo_f', 1), ('bo_sf', 1), ('gst', 1), ('spawn_n', 1), ('combo', 1), ('area', 1), ('depth', 1), ('prog', 1), ('slow_t', 1), ('stop_t', 1), ('ex', 16), ('ey', 16), ('er', 16), ('sh', 24*8), ('cm', 224)]
+SINGLE = [('rs', 2), ('cores', 2), ('marks', 12), ('secs', 2), ('owned', 2), ('logs', 2), ('kills', 2), ('en_n', 1), ('bo_hp', 2), ('b_st', 1), ('b_i', 1), ('b_t', 1), ('bo_x', 1), ('bo_y', 1), ('bo_f', 1), ('bo_sf', 1), ('gst', 1), ('spawn_n', 1), ('combo', 1), ('area', 1), ('depth', 1), ('prog', 1), ('slow_t', 1), ('stop_t', 1), ('ex', 16), ('ey', 16), ('er', 16), ('sh', 40*8), ('cm', 224), ('charge', 1), ('sky_t', 1), ('sky_x', 1), ('sky_y', 1), ('capt', 1), ('capt_w', 1), ('gold_n', 1), ('sh_i', 1), ('storms', 1), ('sto', 11)]
 MASK = {n: np.concatenate([np.array([not any(o <= k % F[n][1] < o+z for q in VIS[n] for o, z, _ in (F[n][0][q],)) for k in range(F[n][1]*NUM[n])])]) for n in F}
 for g in T: L.m_idle(g.m, g.sym['_frame'] & 0xFFFF, (g.sym['_frame'] & 0xFFFF)+0x74); g.sn = L.m_snap(g.m)
 def state(g):
@@ -51,7 +52,7 @@ def state(g):
 def unify(g):                                                # frames of the game counted since the link, from the byte that wraps
     t = g.sn[g.ad('tick')-0xC000]; g.tk = getattr(g, 'tk', t); g.tk += (t-g.tk) & 255; return g.tk
 if 'watch' in opt: a.watch(at='_frame')
-A, B = [Bot(q, z, 'quick' if 'quick' in opt else 'good') for q, z in ((a, seed), (b, seed+50))]; A.me = lambda: a.get('cur'); B.me = lambda: b.get('cur'); hist = {}; cmp_ = diff = 0; f = 0; f0 = a.get('tick'); snap = 0; gf = vf = ff = fv = 0; cut = val('cut'); lifted = down = None; rooms = set(); lost = 0; seen_tk = [None, None]; IN = lambda g: g.get('wy') == 128; menus = 0; ended = 0; skipT = godT = 0; mute = -1; until = val('until'); left = giants = 0; rk = random.Random(seed); quits = 0
+A, B = [Bot(q, z, 'quick' if 'quick' in opt else 'good') for q, z in ((a, seed), (b, seed+50))]; A.me = lambda: a.get('cur'); B.me = lambda: b.get('cur'); hist = {}; cmp_ = diff = 0; f = 0; f0 = a.get('tick'); snap = 0; gf = vf = ff = fv = 0; cut = val('cut'); lifted = down = None; rooms = set(); lost = 0; seen_tk = [None, None]; IN = lambda g: g.get('wy') == 128; menus = 0; ended = 0; skipT = godT = 0; mute = -1; until = val('until'); chT = -200; stT = 0; sky = sto_ = most = 0; left = giants = 0; rk = random.Random(seed); quits = 0
 P = np.zeros(0x400000, np.uint32); pst = 0; L.m_prof2.argtypes = (vp, vp, C.c_void_p, C.c_int, C.c_int, C.c_int); pover = val('over')/100
 if 'diary' in opt:
     DN = [n for n in ('frame', 'half', 'link_pads', 'pop', 'step', 'draw', 'spent', 'hud_step') if '_'+n in a.sym]; DB = np.zeros((400000, 4), np.int32); L.m_diary.argtypes = (vp, vp, C.c_void_p, C.c_int, C.c_void_p, C.c_int); L.m_diary(a.m, b.m, np.array([a.sym['_'+n] for n in DN], np.int32).ctypes.data, len(DN), DB.ctypes.data, 400000)
@@ -82,6 +83,9 @@ while f < N:
             skipT = f; u_ = int(a.get('pl', 0, 'act') > 2); W += [('gst', 3, 0, None)]
             if a.get('task') == 5: giants += bool(a.get('bo_on')); a.get('bo_on') and pair(); W += [('bo_on', 0, 0, None)]
             else: W += [('pl', 5 << 8, u_, 'y'), ('pl', 128 << 8, u_, 'x')]
+        if free and 'charge' in opt and f-chT > 300: chT = f; W += [('charge', 240, 0, None)]
+        if free and val('depth') == 6 and a.get('bo_on') and a.get('b_st') == 1 and a.get('storms') < 2 and not a.rd(0xC460) and f-stT > 400: stT = f; mx = w(a, 'bo_max')*(6 if a.get('storms') == 0 else 3)//10; W += [('bo_hp', mx & 255, 0, None), ('bo_hp', mx >> 8, 1, None)]
+        sky += bool(a.get('sky_t')); sto_ += bool(a.rd(0xC460)); most = max(most, sum(1 for q in range(40) if a.get('sh', q, 'k')))
         if W: poke_both(T, W, own=(a,) if 'watch' in opt else ())
         if until and a.get('area') >= until and a.get('gst') == 1:
             left += 2
@@ -113,6 +117,7 @@ if 'prof' in opt:
     for k, p in sorted(T_.items(), key=lambda x: -x[1])[:val('top', 34)]: print(f'{p/max(pst, 1)/1404.48:6.1f}  {k}')
     sys.exit()
 if 'diary' in opt: np.save(out+'.npy', DB[:L.m_diary_n()]); print(DN)
+if 'charge' in opt or val('depth') == 6: print('skyfire', sky*2, 'frames, storms', sto_*2, 'frames, up to', most, 'shots, giants down', w(a, 'kills')); (sky or 'charge' not in opt) and (sto_ or val('depth') != 6) or fail('no skyfire or no storm')
 if 'quick' in opt: print('timed reloads', A.done[0], B.done[0]); A.done[0] and B.done[0] or fail('nobody reloaded')
 if 'watch' in opt: print('frame use', a.busy(), a.seen()); print('held', w(a, 'skipped'), w(b, 'skipped'))
 if diff or not (cmp_ or lost): fail('the two games differ')

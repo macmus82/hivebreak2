@@ -55,6 +55,9 @@ class Bot:
         return cool
     def think(s):
         k = s.think_(); g = s.g; i = s.me(); j = g.get('pl', i, 'jam')
+        if s.style in ('good', 'quick') and g.get('charge') >= 240 and s.t % 4 < 2:            # Skyfire: when the air is full, the pack is big, a giant storms, or it hurts
+            A = len(s.aliens()); n = sum(1 for q in range(40) if g.get('sh', q, 'k') & 3)
+            if A and (n > 14 or A > 5 or g.get('capt') != 255 or g.get('pl', i, 'hp') < 4 or (g.get('bo_on') and (g.rd(0xC460) or g.get('b_st') == 1))): return k.replace('e', '')+'e'
         if s.style in ('hold', 'run') or not j: s.plan = 0; return k
         k = k.replace('b', ''); rl = g.get('pl', i, 'rl')
         if s.style == 'mash': return k+('b' if s.t & 4 else '')
@@ -70,7 +73,7 @@ class Bot:
             return s.keys+('a' if g.get('b_i') == 5 and s.t % 8 < 4 and math.hypot(x-bx, y-by) < 40 and not g.get('pl', i, 'dcd') else '')
         if s.t % 4 == 1 or not s.keys:
             best = None; go = s.aims(x, y); go = go and s.path(x, y, *go)
-            S = [(g.get('sh', k, 'x') >> 8, g.get('sh', k, 'y') >> 8, g.get('sh', k, 'vx')/16, g.get('sh', k, 'vy')/16) for k in range(24) if g.get('sh', k, 'k')]
+            S = [(g.get('sh', k, 'x') >> 8, g.get('sh', k, 'y') >> 8, g.get('sh', k, 'vx')/16, g.get('sh', k, 'vy')/16) for k in range(40) if g.get('sh', k, 'k') and not g.get('sh', k, 'k') & 4]
             if go and (not A or s.quiet > 60 and min(math.hypot(a[1]-x, a[2]-y+6) for a in A) > (24 if s.quiet > 90 else 44)) and (not S or s.quiet > 200): s.dir = min(DIR, key=lambda d: -(d[0]*go[0]+d[1]*go[1])/math.hypot(*d)); s.keys = DIR[s.dir]; s.near = 99; return s.keys+('b' if A and s.t % 50 < 26 else '')
             MK = [(g.get('mk_x', j), g.get('mk_y', j)) for j in range(6) if g.get('mk_t', j)] if g.get('mk_n') else []; bz = None
             if g.get('bo_on') and g.get('b_st') in s.ATT: bz = g.get('bx'), min(g.get('by')+16, 220)

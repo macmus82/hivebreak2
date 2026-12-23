@@ -447,6 +447,7 @@ u8 fx_new(u8 k, u8 x, u8 y, u8 t, u8 a) NONBANKED {
   else { const u8 *q = fx_look+(k << 1)+k; f->p = *q++; f->q = *q++; f->m = *q; if (k == X_GORE) f->q = a; else if (k == X_STEAM && a) { f->p = T_FLAME0; f->q = 3; } }
   return i;
 }
+void gain(u8 n) NONBANKED { if (charge == CH_FULL) return; if (n >= CH_FULL-charge) { charge = CH_FULL; sfx(S_FULL); say(Y_FULL, 150); } else charge += n; }
 void fx_clear(void) NONBANKED { memset(fx, 0, sizeof(effect)*NF); big_n = 0; }
 static u8 cells[48];                                  /* pieces of video memory for the aliens. The other 16 belong to the big blasts, which only this console draws */
 u8 cell_get(u8 n) NONBANKED { u8 i, k = 0; for (i = 0; i != 48; i++) { k = cells[i] ? 0 : k+1; if (k == n) { k = i+1-n; while (n) { cells[i] = 1; i--; n--; } return k; } } return 255; }

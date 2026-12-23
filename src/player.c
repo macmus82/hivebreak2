@@ -13,8 +13,9 @@ static const u8 w_gap[N_WPN]  = { 6, 28,  3,  5,  1, 12,  8,  3, 40,  8, 12, 22 
 static const u8 w_heat[N_WPN] = { 9, 44,  6,  5, 60,  8,  0,  6, 40,  5, 26, 40 };
 static const u8 w_dmg[N_WPN]  = { 4,  5,  1,  4, 14,  8, 14,  1, 46,  3, 20, 18 };
 
-FN void load(u8 i) { mi = i; memcpy(&M, pl+i, sizeof M); }
-FN void store(void) { memcpy(pl+mi, &M, sizeof M); }
+typedef char mcopy_knows_the_size[sizeof(marine) == 41 ? 1 : -1];      /* src/fast.c */
+FN void load(u8 i) { mi = i; mcopy(&M, pl+i); }
+FN void store(void) { mcopy(pl+mi, &M); }
 #define PXM (((u8 *)&M.x)[1])
 #define PYM (((u8 *)&M.y)[1])
 
@@ -38,8 +39,9 @@ FN void move(i16 dx, i16 dy) {
     else { blk |= 2; if (!dx) { if (!solid(a-7, c)) M.x -= 200; else if (!solid(a+7, c)) M.x += 200; } } }
 }
 
+static u8 nx;
 FN bullet *shoot_b(u8 kind, u8 bx, u8 by, u8 ang, u8 v, u8 t, u8 dmg) {
-  static u8 nx; u8 i = 0; bullet *b = bu;
+  u8 i = 0; bullet *b = bu;
   while (i < NB && b->k) { b++; i++; }
   if (i == NB) { if (kind == B_FLAME || kind == B_FROST) return 0; do { nx = (nx+1) & (NB-1); b = bu+nx; } while ((b->k == B_SAW || b->k == B_BALL || b->k == B_ROD) && ++i < 40); }
   b->k = kind; b->x = (u16)bx << 8; b->y = (u16)by << 8; b->vx = mul6(SX(ang), v); b->vy = mul6(SY(ang), v); b->t = t; b->dmg = dmg; b->own = mi; b->hits = 0; b->a = ang & 63; b->last = 255; b->ev = 0; b->tile = 0;
@@ -84,7 +86,7 @@ FN void bang(u8 t) { fx_new(X_MUZ, gx+(SX(M.gun) >> 4), gy+(SY(M.gun) >> 4), t, 
 FN u8 mine(u8 kind) { u8 i, n = 0; for (i = 0; i != NB; i++) if (bu[i].k == kind && bu[i].own == mi) n++; return n; }
 
 /* ---------------------------------------------------------------- the reload: the gun ran hot (or its owner wants it now). B on the mark ends it at once */
-static u8 tip;
+static u8 tip, tip2;
 FN u8 hotter(u8 d) { return M.hot ? d+((u8)(d+1) >> 1) : d; }
 FN void jam(void) {
   M.heat = 255; M.jam = RL_JAM; M.rl = M.trig = M.chg = 0; sfx(S_JAM); fx_new(X_STEAM, cx, cy-6, 30, 0);
@@ -97,7 +99,7 @@ FN void reload(void) {
   i = M.rl-RL_LAG-(rl_at[M.wpn] << 4);                      /* 0 to 15: on the mark; 4 to 11: right in the middle */
   if (i > 15) { M.rl |= 128; M.jam += 40; sfx(S_FUMBLE); return; }
   M.jam = M.heat = M.cool = 0; M.fresh = 6;
-  if (i > 3 && i < 12) { M.hot = 180; sfx(S_PERFECT); fx_new(X_RING, cx, cy, 14, 0); if (mi == cur) say(Y_PERFECT, 60); } else sfx(S_LOADED);
+  if (i > 3 && i < 12) { M.hot = 180; gain(24); sfx(S_PERFECT); fx_new(X_RING, cx, cy, 14, 0); if (mi == cur) say(Y_PERFECT, 60); } else { gain(8); sfx(S_LOADED); }
 }
 
 FN void fire(void) {
@@ -137,7 +139,7 @@ FN void special(void) {
   q->on = mi+1; q->own = mi; q->a = 0; muzzle(); q->x = mi == COLE ? cx+(SX(M.gun) >> 2) : x; q->y = mi == COLE ? y+(SY(M.gun) >> 2) : y; q->t = mi == COLE ? 14 : 250; M.scd = 220; sfx(S_PLANT);
 }
 FN void ring(u8 r, u8 dmg, u8 how) { u8 i; for (i = 0; i != NE; i++) if (er[i] && dist8(cx, cy, ex[i], ey[i]) < r) alien_hit(i, dmg, ang_to(cx, cy, ex[i], ey[i]), how); for (i = 0; i != NS; i++) if (sh[i].k && dist8(cx, cy, sh[i].x >> 8, sh[i].y >> 8) < r) sh[i].k = 0; }
-FN void enter(void) { M.act = A_TAG; M.t = 0; M.inv = 60; M.px = M.py = 0; M.a_t = M.steer = M.trig = M.chg = 0; M.jam = 0; M.heat = 0; M.tgt = 255; M.fresh = 8; }
+FN void enter(void) { M.act = A_TAG; M.t = 0; M.inv = 60; M.px = M.py = 0; M.a_t = M.steer = M.trig = M.chg = 0; M.jam = 0; M.heat = 0; M.tgt = 255; M.fresh = 8; M.cov = M.still = 0; }
 FN void tag(void) {
   marine *o = pl+(mi^1); if (o->hp == 0 || o->act != A_OUT) { sfx(S_NO); return; }
   o->x = M.x; o->y = M.y; o->gun = M.gun; o->in = M.in; M.act = A_OUT; M.t = 0; M.chg = 0; store(); load(mi^1); enter(); if (!co) cur = mi; sfx(S_TAG);
@@ -150,7 +152,7 @@ void marine_hurt(u8 i, u8 dmg, u8 from) BANKED {
 }
 
 /* ---------------------------------------------------------------- one marine, one step */
-FN void dash_start(u8 d) { M.act = A_DASH; M.t = 0; M.ddir = d; M.a_t = 0; M.dcd = 26; M.steer = 0; sfx(mi == COLE ? S_CHARGE : S_PHASE); }
+FN void dash_start(u8 d) { M.act = A_DASH; M.t = 0; M.ddir = d; M.a_t = 0; M.dcd = 26; M.steer = 0; M.cov = M.still = 0; sfx(mi == COLE ? S_CHARGE : S_PHASE); }
 static u8 hand, trig;
 FN void aim(void) {
   u8 i;
@@ -166,10 +168,37 @@ FN void aim(void) {
     M.gap = 0;
   } else if (M.gap < 200) M.gap++;
 }
+/* the cutter: B close to an alien. The blade under the barrel holds on to it for a third of a second, plates and all */
+u8 cutting;
+#define D_CUT 64                                            /* ddir: this dash is the cutter */
+FN u8 beside(void) {
+  u8 i, b = 255, d, r = 255;
+  for (i = 0; i != NE; i++) if (er[i] && !(en[i].flags & (F_GHOST | F_HID)) && (u8)(ex[i]-cx+34) < 68 && (u8)(ey[i]-cy+34) < 68) { d = dist8(cx, cy, ex[i], ey[i]); if (d < er[i]+14 && d < b) { b = d; r = i; } }
+  return r;
+}
+FN void cut_on(u8 v) { M.act = A_DASH; M.t = 0; M.ddir = D_CUT; M.sv = v; M.a_t = M.steer = M.cov = M.still = 0; M.tgt = v; sfx(S_CUT); }
+FN void cut_step(void) {
+  u8 v = M.sv, a, d = 0; alien *e = en+v;
+  M.t++; M.walk = 0;
+  if (er[v]) {
+    a = ang_to(cx, cy, ex[v], ey[v]); turn(a, 12); muzzle();
+    if (dist8(cx, cy, ex[v], ey[v]) > er[v]+7) { move((i16)SX(a) << 2, (i16)SY(a) << 2); cx = PXM; cy = PYM-9; }
+    if (!(e->flags & F_BOSS)) { e->stun = 12; et[v] = 0; e->vx = e->vy = 0; }
+    if (M.t == 20) d = e->flags & F_BOSS ? 12 : 50; else if (!(M.t & 3)) d = 7+M.mk;
+    if (d) { cutting = 1; alien_hit(v, hotter(d), a, H_ALL); cutting = 0; quake(2); fx_new(X_GORE, gx+(SX(a) >> 4), gy+(SY(a) >> 4), 9, e->pal); fx_new(X_SPARK, gx, gy, 5, 0); }
+  }
+  if (er[v] && M.t < 20) return;
+  if (!er[v]) { gain(24); M.heat = 0; M.fresh = 6; fx_new(X_RING, cx, cy, 12, 0); }      /* it is dead: the gun is cool again */
+  M.act = A_RUN; M.cool = 8; if (M.inv < 14) M.inv = 14;
+}
+/* where something low stands right beside the marine */
+FN u8 cover(void) { u8 r = 0, w = y & 0xF0, c = x >> 4; if (cm[w | ((u8)(x+9) >> 4)] & (C_COVER | C_PROP)) r = 2; if (cm[w | ((u8)(x-10) >> 4)] & (C_COVER | C_PROP)) r |= 8; if (cm[((y-8) & 0xF0) | c] & (C_COVER | C_PROP)) r |= 1; if (cm[((y+7) & 0xF0) | c] & (C_COVER | C_PROP)) r |= 4; return r; }
+
 /* returns 1 when the shot turned into a lunge */
 FN u8 pull(void) {
   u8 i, f;
   if (hand && (h & J_B) && !M.jam && M.heat > 40) { jam(); return 0; }      /* steering by hand B is free: reload when you like */
+  if ((h & J_B) && !hand && !M.jam && M.wpn != W_EDGE) { i = beside(); if (i != 255) { cut_on(i); return 1; } }
   if (M.jam) { trig = 0; reload(); }
   if (M.cool) M.cool--;
   if (trig) {
@@ -188,7 +217,7 @@ FN u8 pull(void) {
   return 0;
 }
 FN void dashing(void) {
-  u8 i;
+  u8 i; if (M.ddir & D_CUT) { cut_step(); return; }
     i8 sx, sy; u8 a = M.ddir & 128 ? M.ddir & 63 : M.ddir << 3, len = M.ddir & 128 ? 12 : mi == COLE ? 13 : 15; M.t++;
     sx = SX(a); sy = SY(a); i = M.ddir & 128 ? 14 : mi == COLE ? 11 : 13; move((i16)sx*i, (i16)sy*i); x = PXM; y = PYM; cx = x; cy = y-9;
     for (i = 0; i != NE; i++) if (er[i] && (u8)(ex[i]-cx+17) < 34 && (u8)(ey[i]-cy+17) < 34) {
@@ -197,7 +226,13 @@ FN void dashing(void) {
       else if (M.ddir & 128) { if (e->tag != 200+(M.t >> 3)) { e->tag = 200+(M.t >> 3); alien_hit(i, hotter(w_dmg[W_EDGE]+M.mk*4), a, H_ALL); } }
       else if (mi == COLE && !e->stun) alien_hit(i, 9, a, H_PUSH | H_ALL);
     }
-    if (M.t < 7) for (i = 0; i != NS; i++) if (sh[i].k && (u8)((sh[i].x >> 8)-cx+9) < 18 && (u8)((sh[i].y >> 8)-cy+9) < 18) { if (M.ddir & 128) sh[i].k = 0; else if (M.t < 5 && !slow_t) { slow_t = 70; sfx(S_SLOW); } }
+    if (M.t < 9 && (M.t & 1)) { shot *s = sh; u8 u, v; for (i = NS; i; i--, s++) if (s->k && !(s->k & 4)) {      /* shots on the way: the edge cuts them, Cole knocks them back, Mara feeds on them. All time slows down */
+      u = ((u8 *)&s->x)[1]; v = ((u8 *)&s->y)[1]; if ((u8)(u-cx+11) > 21 || (u8)(v-cy+11) > 21) continue;
+      if (M.t < 5 && !slow_t && !(M.ddir & 128)) { slow_t = 70; sfx(S_SLOW); }
+      if (s->k == SH_FIRE) continue;
+      if (M.ddir & 128) { s->k = 0; gain(2); }
+      else if (mi == COLE) { u8 j = pick(255); bullet *b; s->k = 0; b = shoot_b(B_TRACE, u, v, j == 255 ? a : ang_to(u, v, ex[j], ey[j]), 100, 34, 9); b->hits = 1; gain(4); fx_new(X_SPARK, u, v, 5, 0); sfx(S_CLINK); }
+      else if (!(s->k & 8)) { s->k |= 8; near_t = 60; gain(8); fx_new(X_ZAP, u, v, 5, a); sfx(S_GRAZE); } } }
     if (!(M.t & 3)) fx_new(X_SMOKE, x, y-4, 10, 0);
     if (M.t > len || (blk && M.t > 4)) { M.act = A_RUN; M.inv = M.inv < 8 ? 8 : M.inv; for (i = 0; i != NE; i++) if (en[i].tag >= 200) en[i].tag = 0; }
     M.run = ((a+4) >> 3) & 7; M.walk = 1; M.step += 5; if (M.step >= 96) M.step -= 96;
@@ -221,7 +256,10 @@ FN void marine_step(void) {
     if (M.t < 20) return; M.act = A_RUN;
   }
   if (M.act == A_DASH) { dashing(); return; }
-  if (!co && (h & J_SELECT)) { tag(); return; }
+  if (h & J_SELECT) {                                        /* with a full charge it also calls the skyfire, if there is anything to burn */
+    mv = 0; if (charge == CH_FULL && !sky_t && (en_n || bo_on)) { strike(x, y); mv = 1; if (M.inv < 40) M.inv = 40; }
+    if (!co && !(mv && (pl[mi^1].hp == 0 || pl[mi^1].act != A_OUT))) { tag(); return; }
+  }
 
   /* A: a tap dodges (running) or uses the special (standing). Held with the D-pad turned: the gun follows the D-pad
      while the legs keep going the way they went */
@@ -244,7 +282,10 @@ FN void marine_step(void) {
     move(vx, vy); M.run = mv; M.walk = 1;
     if (M.gap > 9 && M.steer != 1) turn(mv << 3, 4);          /* not firing: the whole marine looks where they run */
     if (blk && solid(PXM, PYM)) { M.x += PXM < 128 ? 256 : -256; M.y += PYM < 112 ? 256 : -256; }      /* caught in something solid: out, to the middle */
-  } else { M.walk = 0; M.step = 0; }
+    M.still = M.cov = 0;
+  } else {                                                  /* standing: something low nearby is cover after a moment */
+    M.walk = 0; M.step = 0; if (M.still < 200) M.still++; if (M.still == 5) { M.cov = cover(); if (M.cov) { sfx(S_DUCK); if (tip2 && mi == cur) { tip2--; say(Y_COVER, 60); } } }
+  }
   if ((cm[(y & 0xF0) | (x >> 4)] & C_BAD) && !M.inv) { store(); marine_hurt(mi, 1, ((M.run << 3)+32) & 63); load(mi); }
 }
 
@@ -255,7 +296,7 @@ FN void helpers(void) {
     if (!q->on) continue;
     q->a++;
     if (q->on == 1) {
-      for (j = 0, s = sh; j != NS; j++, s++) if (s->k && (u8)((s->x >> 8)-q->x+12) < 24 && (u8)((s->y >> 8)-q->y+18) < 24) { s->k = 0; fx_new(X_SPARK, s->x >> 8, s->y >> 8, 5, 0); sfx(S_CLINK); if (!--q->t) { q->on = 0; fx_new(X_BIT, q->x, q->y-6, 10, 0); } }
+      for (j = 0, s = sh; j != NS; j++, s++) if (s->k && !(s->k & 4) && (u8)((s->x >> 8)-q->x+12) < 24 && (u8)((s->y >> 8)-q->y+18) < 24) { s->k = 0; fx_new(X_SPARK, s->x >> 8, s->y >> 8, 5, 0); sfx(S_CLINK); if (!--q->t) { q->on = 0; fx_new(X_BIT, q->x, q->y-6, 10, 0); } }
       if (q->a == 0 && --q->t == 0) q->on = 0;
     } else {
       if (!(q->a & 7)) { if (!--q->t || q->t < 180) { q->on = 0; fx_new(X_BIT, q->x, q->y-6, 10, 0); continue; } }
@@ -265,7 +306,7 @@ FN void helpers(void) {
 }
 
 void marines_init(void) BANKED {
-  u8 i; marine *m = pl; memset(pl, 0, sizeof pl); memset(bu, 0, sizeof bu); memset(hp_, 0, sizeof hp_); combo = combo_t = 0; tip = 3; mshown[0] = mshown[1] = 9999;
+  u8 i; marine *m = pl; memset(pl, 0, sizeof pl); memset(bu, 0, sizeof bu); memset(hp_, 0, sizeof hp_); combo = combo_t = 0; tip = tip2 = 3; charge = nx = 0; mshown[0] = mshown[1] = 9999;
   for (i = 0; i != 2; i++, m++) { m->hpmax = m->hp = i == COLE ? 6 : 4; m->act = A_OUT; m->in = i; m->tgt = m->last = 255; m->gun = 32; m->run = 4; m->wpn = i == COLE ? W_RIFLE : W_FROST; m->fresh = 6; }
 }
 void marines_step(void) BANKED {

@@ -1,7 +1,7 @@
 #include "hb.h"
 /* The loops that run for every shot, bullet and alien in every frame, in assembly. All in the first bank.
    High memory FFC0-FFCF is their scratch pad. */
-shot __at(0xC500) sh[NS]; u8 __at(0xC5C0) box[8]; bullet __at(0xC600) bu[NB]; alien __at(0xC700) en[NE]; u8 __at(0xDA00) fwa[256]; u8 __at(0xDB00) fwb[256]; u8 __at(0xDC00) fq[256];
+shot __at(0xC480) sh[NS]; u8 __at(0xC5C0) box[8]; bullet __at(0xC600) bu[NB]; alien __at(0xC700) en[NE]; u8 __at(0xDA00) fwa[256]; u8 __at(0xDB00) fwb[256]; u8 __at(0xDC00) fq[256];
 u8 __at(0xC430) et[16];
 u8 hitwall, sh_ev, bu_ev, fl_page, fl_go, fl_h, fl_t; u8 rot, shx, shy;
 
@@ -116,18 +116,26 @@ void bullets_fly(void) __naked NONBANKED {
   __endasm;
 }
 
-/* alien shots. box: x, y of both marines (y 240: can't be hit). Marks: 0x80 wall, 0x40 / 0x20 marine 0 / 1 */
+/* alien shots: 16 in one page and 24 in the next. box: x, y of both marines (y 240: can't be hit). Marks: 0x80 wall, 0x40 / 0x20
+   marine 0 / 1, 0x10 it came near one of them for the first time (0x08 stays on). Gold (4) flies through everything.
+   FFCA: page, FFCB: near, FFCC: kind */
 void shots_fly(void) __naked NONBANKED {
   __asm
     xor a
     ld (_sh_ev), a
+    ld hl, #0xC480
+    ld b, #16
+    call 1$
     ld hl, #0xC500
     ld b, #24
 1$:
     ld a, (hl)
     or a
-    jr z, 7$
+    jp z, 7$
     push bc
+    ldh (0xCC), a
+    ld a, h
+    ldh (0xCA), a
     ld c, l
     ld a, l
     add a, #7
@@ -149,6 +157,10 @@ void shots_fly(void) __naked NONBANKED {
     ld a, b
     call _adv1
     ld e, a
+    ldh a, (0xCC)
+    bit 2, a
+    jr nz, 6$
+    ld a, e
     add a, #6
     and a, #0xF0
     ld l, a
@@ -162,6 +174,8 @@ void shots_fly(void) __naked NONBANKED {
     ld d, #0x80
     bit 1, (hl)
     jr nz, 4$
+    xor a
+    ldh (0xCB), a
     ld hl, #0xC5C0
     ld d, #0x40
     call 8$
@@ -169,9 +183,19 @@ void shots_fly(void) __naked NONBANKED {
     ld l, #0xC2
     ld d, #0x20
     call 8$
-    jr nc, 6$
+    jr c, 4$
+    ldh a, (0xCB)
+    or a
+    jr z, 6$
+    ldh a, (0xCA)
+    ld h, a
+    ld l, c
+    bit 3, (hl)
+    jr nz, 6$
+    ld d, #0x18
 4$:
-    ld h, #0xC5
+    ldh a, (0xCA)
+    ld h, a
     ld l, c
     ld a, (hl)
     or a, d
@@ -179,7 +203,8 @@ void shots_fly(void) __naked NONBANKED {
     ld a, #1
     ld (_sh_ev), a
 6$:
-    ld h, #0xC5
+    ldh a, (0xCA)
+    ld h, a
     ld l, c
     pop bc
 7$:
@@ -187,18 +212,46 @@ void shots_fly(void) __naked NONBANKED {
     add a, #8
     ld l, a
     dec b
-    jr nz, 1$
+    jp nz, 1$
     ret
-8$:                        ; carry: the point B, E is in the box at HL
+8$:                        ; the point B, E and the marine at HL. Carry: hit. FFCB: only near
     ld a, b
     sub a, (hl)
-    add a, #5
-    cp a, #10
+    add a, #13
+    cp a, #26
     ret nc
+    ldh (0xCD), a
     inc l
     ld a, e
     sub a, (hl)
-    add a, #7
+    add a, #14
+    cp a, #28
+    ret nc
+    ld l, a
+    ldh a, (0xCC)
+    cp a, #2
+    ldh a, (0xCD)
+    jr z, 9$
+    sub a, #10             ; the light on the chest: 6 wide, 8 high
+    cp a, #6
+    jr nc, 10$
+    ld a, l
+    sub a, #10
+    cp a, #8
+    ld l, #0xC0
+    ret c
+10$:
+    ld l, #0xC0
+    ld a, #1
+    ldh (0xCB), a
+    or a
+    ret
+9$:                        ; fire on the ground: the whole marine
+    sub a, #8
+    cp a, #10
+    ret nc
+    ld a, l
+    sub a, #7
     cp a, #14
     ret
   __endasm;
@@ -643,6 +696,21 @@ void aliens_touch(void) __naked NONBANKED {
 }
 u8 z_t;
 
+/* copies a marine's record; 41 bytes, see hb.h */
+void mcopy(void *to, const void *from) __naked NONBANKED {
+  to; from;
+  __asm
+    ld l, e
+    ld h, d                ; from: BC, to: DE
+    .rept 41
+    ld a, (bc)
+    ld (hl+), a
+    inc bc
+    .endm
+    ret
+  __endasm;
+}
+
 /* The way to the marines from every cell: a flood from their feet, eight cells a frame. Two maps take turns: one is read
    while the other is filled. fl_page: the high byte of the one being filled */
 void flow_run(void) __naked NONBANKED {
@@ -979,19 +1047,24 @@ void shots_draw(void) __naked NONBANKED {
     add a, a
     ld e, a
     ld d, #0xC0
-    ld a, (_shot_t)
-    ldh (0xC4), a
-    ld a, (_fire_t)
-    ldh (0xC7), a
+    ld hl, #0xC480
+    ld b, #16
+    call 1$
     ld hl, #0xC500
     ld b, #24
+    call 1$
+    ld a, e
+    srl a
+    srl a
+    ld (_on), a
+    ret
 1$:
     ld a, (hl)
     or a
     jr z, 3$
     ld a, e
     cp a, #160
-    jr nc, 9$
+    ret nc
     ld c, l
     inc l
     inc l
@@ -1015,18 +1088,24 @@ void shots_draw(void) __naked NONBANKED {
     ldh a, (0xC6)
     ld (de), a
     inc e
-    ld l, c
-    ld a, (hl)             ; two is fire on the ground, the rest are drops
-    cp a, #2
-    ldh a, (0xC4)
-    jr nz, 4$
-    ldh a, (0xC7)
+    ld l, c                ; its look: two bytes for each kind, with what changes from frame to frame put in by draw()
+    ld a, (hl)
+    and a, #7
+    add a, a
+    push hl
+    ld hl, #_shot_look
+    add a, l
+    ld l, a
+    jr nc, 4$
+    inc h
 4$:
+    ld a, (hl+)
     ld (de), a
     inc e
-    ld a, #7
+    ld a, (hl)
     ld (de), a
     inc e
+    pop hl
 2$:
     ld l, c
 3$:
@@ -1035,15 +1114,10 @@ void shots_draw(void) __naked NONBANKED {
     ld l, a
     dec b
     jr nz, 1$
-9$:
-    ld a, e
-    srl a
-    srl a
-    ld (_on), a
     ret
   __endasm;
 }
-u8 shot_t, fire_t;
+u8 shot_look[10];
 
 /* ---------------------------------------------------------------- giants: work RAM bank 2 */
 /* copies n16 times 16 bytes inside bank 2 */

@@ -4,7 +4,7 @@
 #include "ui.h"
 /* One room after another: what comes in, what has to be done, where the ways out lead and what they pay. */
 extern u8 spawn_q[16], spawn_n;
-u16 cores, owned, logs; u8 marks[12], diff, depth, prog; u16 secs, skipped, kills; u8 deaths, frac_, gmode; static u8 stage, hint;
+u16 cores, owned, logs; u8 marks[12], diff, depth, prog; u16 secs, skipped, kills; u8 deaths, frac_, gmode; static u8 stage, hint, hint_i;
 u8 task, gst;
 static u8 order[6], entry, waves, budget, gt, mid_x, mid_y, prize, nk, tl, best;
 #define ROOMS_N 6
@@ -41,6 +41,7 @@ FN void wave_in(void) {
     spawn_q[spawn_n++] = k; b -= c; if (c > 4) heavy++;
     if (k == K_MITE || k == K_WASP) { c = 2; while (c && b && spawn_n < 14) { spawn_q[spawn_n++] = k; b--; c--; } }
   }
+  if (task == O_ELITE && !waves && spawn_n) { spawn_q[spawn_n-1] = captain_kind(); capt_w = 1; }      /* the captain comes in first */
 }
 FN void free_near(u8 x, u8 y) {                             /* -> mid_x, mid_y: the free cell closest to a point */
   u8 c = 224, d, m = 255; while (c) { c--; if (cm[c]) continue; d = dist8((c << 4)+8, (c & 0xF0)+10, x, y); if (d < m) { m = d; mid_x = (c << 4)+8; mid_y = (c & 0xF0)+10; } }
@@ -113,7 +114,7 @@ FN void step(void) {
   if (slow_t) { slow_t--; if (tick & 1) { marines_step(); return; } }
   if (stop_t) { stop_t--; kept[0] |= hit[0]; kept[1] |= hit[1]; kept[2] |= let[0]; kept[3] |= let[1]; return; }
   hit[0] |= kept[0] & ~J_START; hit[1] |= kept[1] & ~J_START; let[0] |= kept[2]; let[1] |= kept[3]; memset(kept, 0, 4);
-  marines_step(); bullets_step(); aliens_step(); shots_step(); boss_step(); room_step();
+  marines_step(); bullets_step(); aliens_step(); shots_step(); boss_step(); storm_step(); room_step();
 }
 FN u8 leaving(void) {                                       /* which gate someone walks through, or 255 */
   u8 i, x, y; marine *m = pl; if (gst != G_OPEN) return 255;
@@ -140,11 +141,11 @@ FN u8 room_run(void) {
     }
     if (++frac_ == 60) { frac_ = 0; secs++; }
     if ((hit[0] | (co ? hit[1] : 0)) & J_START) { if (ui_pause()) return E_QUIT; hud_new = 1; }
-    if (hint && !(tick & 127) && !(tick >> 7 & 1)) { say(co && hint == 1 ? Y_CLOSE : Y_H1+4-hint, 180); hint--; }
+    if (hint && !(tick & 127) && !(tick >> 7 & 1)) { hint--; say(co && hint_i == Y_H4 ? Y_CLOSE : hint_i, 170); hint_i++; }
     if (dbg_kind) { if (!spawn_n && en_n < dbg_n) { if (dbg_pal != 255) { u8 c[3]; c[0] = c[1] = c[2] = dbg_pal; colours(c); dbg_pal = 255; } spawn_q[spawn_n++] = dbg_kind; } continue; }
     switch (gst) {
       case G_IN: if (++gt == 26) { if (task == O_BOSS) { gst = G_FIGHT; } else { gates_set(1); sfx(S_GATE); task_start(); } } break;
-      case G_FIGHT: if (task_step()) { gst = G_PRIZE; gt = 0; sfx(S_CLEAR); say(Y_CLEAR, 100); prog = 255; } break;
+      case G_FIGHT: if (task_step()) { gst = G_PRIZE; gt = 0; slow_t = 34; gold(0, 0, 255); sfx(S_CLEAR); say(Y_CLEAR, 100); prog = 255; } break;
       case G_PRIZE: if (++gt == 30) { item *q = it; u8 i; for (i = 0; i != NP-1 && q->k; i++) q++; free_near(128, 120); q->k = prize; q->x = mid_x; q->y = mid_y; q->t = 10; q->a = 0; fx_new(X_RING, mid_x, mid_y-6, 14, 0); } if (gt == 60) { if (task == O_BOSS) { gate = area == 2 ? 4 : 1; gate_open = 1; gates_set(0); tl = 0; } else ways(); gst = G_OPEN; } break;
       case G_OPEN: if (task == O_BOSS) { item *q = it; for (g = 0; g != NP; g++, q++) if (q->k == prize) break; if (g == NP && ++tl > 150) return 0; } break;      /* nothing more to do here */
     }
@@ -153,7 +154,7 @@ FN u8 room_run(void) {
     if (pl[0].act >= A_DOWN && pl[1].act >= A_DOWN && !(pl[lead].act == A_DOWN && pl[lead].t < 90)) { if (++dead > 40) return E_DEAD; } else dead = 0;
   }
 }
-FN void room_show(u8 n) { room_load(n); memcpy(obp, obj_pal, 40); colours(ar[area-1].col); weather = ar[area-1].wea; put_in(); lead = co ? 0 : cur; cam_snap(); pal_new = P_BG | P_OB; }
+FN void room_show(u8 n) { room_load(n); memcpy(obp, obj_pal, 40); { u8 c[3]; memcpy(c, ar[area-1].col, 3); if (arena) c[2] = AP_HOT; colours(c); } weather = ar[area-1].wea; put_in(); lead = co ? 0 : cur; cam_snap(); pal_new = P_BG | P_OB; }
 /* the point to come back to: on Easy every room, on Hard the start of an area and the giant's door */
 FN void keep(void) {
   u8 i; sv.area = area; sv.diff = diff; sv.depth = depth; sv.entry = entry; sv.prize = prize; memcpy(sv.order, order, 6); memcpy(sv.marks, marks, 12); sv.cores = cores; sv.owned = owned; sv.logs = logs; sv.secs = secs; sv.kills = kills; sv.deaths = deaths; sv.cur = cur;
@@ -182,11 +183,12 @@ FN u8 area_run(void) {
     task = plan_[area-1][depth]; if (song_now != ar[area-1].song) song(ar[area-1].song); if (!depth) say(Y_AREA1+area-1, 120);
     g = one(area_rooms[area-1][order[depth]], 0); if (g > 3) return g;
     depth++; if (!diff || depth == ROOMS_N) keep();
+    if (gmode == 0 && area == 1 && !dbg_area && depth < 4) { hint = 2; hint_i = Y_H5+((depth-1) << 1); }      /* two lines more in each of the next three rooms */
   }
 }
 FN void campaign(u8 again) {
   u8 g, log;
-  if (again) { deaths = 0; back(); } else { fresh(START_GUNS); area = 1; hint = 4; ui_story(0, 3); }
+  if (again) { deaths = 0; back(); } else { fresh(START_GUNS); area = 1; hint = 4; hint_i = Y_H1; ui_story(0, 3); }
   while (1) {
     if (!again) {
       if (area > 1) { ui_story(area+2, area+2); ui_armoury((logs >> (area-2)) & 1 ? area-1 : 0); fit(); }

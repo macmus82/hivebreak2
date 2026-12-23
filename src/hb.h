@@ -31,6 +31,7 @@ extern u8 __at(0xC420) er[16];
 #define C_TANK 16                     /* ... and explodes */
 #define C_DOOR 32
 #define C_SLOW 64
+#define C_COVER 128                   /* low enough to shoot over, high enough to duck behind */
 
 /* ---------------------------------------------------------------- video */
 extern volatile u8 ready, frames; extern u8 tick, vq_n, vq_h, vq_left, mq_n, pal_new, hud_new, hud_go, scx, scy, wy, lcdc_v, late;
@@ -79,6 +80,7 @@ typedef struct {
   u8 run, walk, step, gun, a_t, a_dir, steer, tgt, last, gap; /* legs; gun direction 0-63; the A button; targets */
   u8 wpn, mk, cool, heat, jam, rest, fresh, kick, chg, trig;
   u8 dcd, scd, ddir, streak;
+  u8 sv, cov, still;                                         /* the cutter's victim; on which sides there is cover (1 north, 2 east, 4 south, 8 west); steps without a step */
   u8 rl, hot;                                                /* the reload: steps since it began, +128 = fumbled; steps the shots stay strong */
 } marine;
 #define RL_JAM 90                                            /* steps a jam lasts when nobody does anything */
@@ -111,9 +113,10 @@ extern alien __at(0xC700) en[NE]; extern u8 en_n, apal[3], nest_k[3], dark, weat
 enum { B_NONE, B_TRACE, B_PELLET, B_SHARD, B_FLAME, B_FROST, B_ROCKET, B_SAW, B_BALL, B_STICK, B_PATCH, B_ROD };      /* the first eight fly */
 typedef struct { u8 k; u16 x, y; i8 vx, vy; u8 t, dmg, own, hits, a, last, tile, at, ev; } bullet;      /* 16 bytes */
 extern bullet __at(0xC600) bu[NB];
-#define NS 24
+#define NS 40
+enum { SH_NONE, SH_DROP, SH_FIRE, SH_BLUE, SH_GOLD };         /* gold: a shot that was called off; it flies to the marines and charges the skyfire. +8: it has been near a marine */
 typedef struct { u8 k; u16 x, y; i8 vx, vy; u8 t; } shot;
-extern shot __at(0xC500) sh[NS]; extern u8 __at(0xC5C0) box[8];
+extern shot __at(0xC480) sh[NS]; extern u8 __at(0xC5C0) box[8];
 #define NF 14
 enum { X_NONE, X_MUZ, X_SPARK, X_GORE, X_BIT, X_SMOKE, X_RING, X_ZAP, X_BOOM, X_TEXT, X_STEAM };
 typedef struct { u8 k, x, y, t, a, p, q, m; } effect;               /* p: tile, q: attributes, m: how it is drawn (src/fast.c) */
@@ -148,6 +151,13 @@ void alien_hit(u8 i, u8 dmg, u8 ang, u8 how) BANKED;         /* how: H_ flags */
 #define H_SHATTER 64
 #define H_ALL  128                                           /* plates don't help */
 void shoot(u8 k, u8 x, u8 y, u8 ang, u8 v) BANKED;           /* an alien shot */
+/* the skyfire and what charges it; storms; captains: src/storm.c */
+#define CH_FULL 240
+#define NSTORM 29
+typedef struct { u8 on; u16 left; struct { u8 a, s, c, n; } l[2]; } storm_t;
+extern storm_t __at(0xC460) sto; extern u8 charge, gold_n, sky_t, sky_x, sky_y, sh_i, near_t, capt, capt_w, cutting; extern u8 spawn_n;
+void mcopy(void *to, const void *from); void gain(u8 n); void gold(u8 x, u8 y, u8 r) BANKED; void strike(u8 x, u8 y) BANKED; void storm_begin(u8 n, u16 t) BANKED; void storm_run(u8 x, u8 y) BANKED; void storm_step(void) BANKED; void storm_clear(void) BANKED;
+u8 captain_kind(void) BANKED; void captain_new(u8 i) BANKED; void captain_dead(u8 x, u8 y) BANKED;
 u8 fx_new(u8 k, u8 x, u8 y, u8 t, u8 a);
 u8 scan(u8 x, u8 y);                                         /* which alien is at this point, or 255 */
 u8 wall(u8 x, u8 y);                                         /* cell flags */
@@ -163,7 +173,7 @@ extern u8 camx, camy, room_bank, light_now, light_st, light_t, shake, gate, area
 u8 mt_get(u16 at); void mt_set(u16 o, u8 t, u8 a); void wcopy(u16 from, u16 to, u8 n16); void film_lay(void); void film_layr(void); extern u8 arena;
 void room_load(u8 n) BANKED; void room_step(void) BANKED; void gates_set(u8 shut) BANKED; void room_light(u8 st) BANKED; void flash(u8 st, u8 t);
 void prop_hit(u8 c, u8 dmg) BANKED; void splat(u8 x, u8 y) BANKED; void flow_step(void) BANKED;
-extern u8 hitwall, sh_ev, bu_ev, fl_page, fl_go, fl_h, fl_t, rot, shx, shy, shot_t, fire_t; extern u8 __at(0xDC00) fq[256];
+extern u8 hitwall, sh_ev, bu_ev, fl_page, fl_go, fl_h, fl_t, rot, shx, shy, shot_look[10]; extern u8 __at(0xDC00) fq[256];
 #define flow ((u8 *)((u16)(fl_page ^ 1) << 8))             /* the finished map: which way to go from each cell */
 void bullets_fly(void); void shots_fly(void); void alien_go(void *e); void aliens_move(void); void aliens_touch(void); void copy32(const void *from, void *to);
 extern u8 __at(0xC430) et[16];        /* reach of the aliens that bite now */ void flow_run(void); void aliens_draw(void); void bullets_draw(void); void shots_draw(void);
@@ -174,7 +184,7 @@ extern u8 mk_n, mk_x[6], mk_y[6], mk_t[6], bx; void mark(u8 x, u8 y, u8 tm, u8 k
 extern u8 fi_x, fi_r, fi_h, fi_or, fi_b; extern u16 fi_p;
 void fade_out(void) BANKED; void fade_in(void) BANKED;
 void draw(void) BANKED; void boom_reset(void) BANKED; void hud_init(void) BANKED; void hud_step(void) BANKED; void say(u8 n, u8 t) BANKED;            /* a line in the status bar for t frames: the words live in draw.c, in the bank that prints them */
-enum { Y_NONE, Y_AREA1, Y_AREA2, Y_AREA3, Y_AREA4, Y_AREA5, Y_AREA6, Y_AREA7, Y_AREA8, Y_AREA9, Y_BOSS1, Y_BOSS2, Y_BOSS3, Y_BOSS4, Y_BOSS5, Y_BOSS6, Y_BOSS7, Y_BOSS8, Y_BOSS9, Y_NESTS, Y_HOLD, Y_INSIDE, Y_ELITE, Y_CONTACT, Y_CLEAR, Y_PATCHED, Y_CORES, Y_STRONGER, Y_LOG, Y_PAUSED, Y_NEWGUN, Y_H1, Y_H2, Y_H3, Y_H4, Y_BLACKOUT, Y_WAITING, Y_HELP0, Y_HELP1, Y_CLOSE, Y_RELOAD, Y_PERFECT };
+enum { Y_NONE, Y_AREA1, Y_AREA2, Y_AREA3, Y_AREA4, Y_AREA5, Y_AREA6, Y_AREA7, Y_AREA8, Y_AREA9, Y_BOSS1, Y_BOSS2, Y_BOSS3, Y_BOSS4, Y_BOSS5, Y_BOSS6, Y_BOSS7, Y_BOSS8, Y_BOSS9, Y_NESTS, Y_HOLD, Y_INSIDE, Y_ELITE, Y_CONTACT, Y_CLEAR, Y_PATCHED, Y_CORES, Y_STRONGER, Y_LOG, Y_PAUSED, Y_NEWGUN, Y_H1, Y_H2, Y_H3, Y_H4, Y_BLACKOUT, Y_WAITING, Y_HELP0, Y_HELP1, Y_CLOSE, Y_RELOAD, Y_PERFECT, Y_SKYFIRE, Y_FULL, Y_CAPTAIN, Y_COVER, Y_H5, Y_H6, Y_H7, Y_H8, Y_H9, Y_H10, Y_STORM };      /* from Y_STORM on: the names of the twenty storms */
 
 void quake(u8 n);
 void cam_snap(void) BANKED;

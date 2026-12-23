@@ -12,7 +12,7 @@ g.run(45, '')
 def put(): c = g.get('cur'); g.set('pl', 128 << 8, c, 'x'); g.set('pl', 150 << 8, c, 'y'); g.set('pl', 5, c, 'inv')
 def clear():
     for i in range(16): g.set('er', 0, i); g.set('en', 0, i, 'kind')
-    for i in range(24): g.set('sh', 0, i, 'k')
+    for i in range(40): g.set('sh', 0, i, 'k')
 for a in range(8):                                           # last shot at a*8, then running to b
     for b in range(8):
         clear(); put(); g.set('pl', a*8, g.get('cur'), 'gun'); g.set('pl', 0, g.get('cur'), 'gap'); g.set('pl', 255, g.get('cur'), 'tgt')

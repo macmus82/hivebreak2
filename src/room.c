@@ -61,7 +61,7 @@ void room_load(u8 n) BANKED {
   for (i = 0; i != 24; i++) sp_o[i] = 0xFFFF;
   sp_i = brk_n = sq_n = 0; dark = 0; cut_t = 420; memset(sign, 0, NG); gate_open = it_n = 0; sp_r = 0; got = 0; wreck = 0; light_now = 255; light_st = light_t = 0; memset((u8 *)0xDA00, 255, 512); fl_page = 0xDA; fl_go = 0; room_shut = 0;
   for (i = 0; i != 4; i++) { gate_put(i, !(gate & (1 << i))); cm[dc_[i][0]] |= C_WALK; cm[dc_[i][1]] |= C_WALK; frame(); }      /* the way in only looks open: it must not shut on someone who turned back */
-  memset(sh, 0, sizeof(shot)*NS); boom_reset(); aliens_clear(); fx_clear(); memset(it, 0, sizeof(item)*NP);
+  storm_clear(); boom_reset(); aliens_clear(); fx_clear(); memset(it, 0, sizeof(item)*NP);
   an_n = peek_far(room_bank, 0x6C03); an_t = peek_far(room_bank, 0x6C04); an_c = an_p = 0; if (an_n) { frame(); liquid(); }
   room_light(0); bolt = light_c = 0;
 }
@@ -101,6 +101,7 @@ FN void stain(u8 x, u8 y) {
 static u8 fl_was, fl_rest;
 void flow_step(void) BANKED {
   u8 c, *w; marine *q;
+  if (sto.on && (tick & 1)) return;                          /* in a storm the way may be a little old: the time goes to the shots */
   if (fl_go) { flow_run(); if (!fl_go) { fl_page ^= 1; fl_was = 1; fl_rest = 6; } return; }
   if (fl_rest) { fl_rest--; return; }
   if (fl_was) { fl_was = 0; memset((u8 *)((u16)fl_page << 8), 255, 112); return; }                   /* wiping the old map takes two turns */
@@ -132,7 +133,7 @@ FN void spawns(void) {
   if (en_n > 11) return;
   while (n) {
     n--; c = rnd(); if (c > 223 || (spawn_q[spawn_n-1] == K_EEL ? (cm[c] & 3) != C_WALK : cm[c])) continue; x = (c << 4)+8; y = (c & 0xF0)+10; d = dist8(x, y, PXH(pl+lead), PYH(pl+lead)); if (co) { u8 e = dist8(x, y, PXH(pl+1), PYH(pl+1)); if (e < d) d = e; } if (d < 60 || d > 150) continue;
-    if (alien_new(spawn_q[spawn_n-1], x, y) == 255) return; spawn_n--; spawn_t = 5; sfx(S_SPAWN); return;
+    n = alien_new(spawn_q[spawn_n-1], x, y); if (n == 255) return; if (capt_w) { capt_w = 0; captain_new(n); } spawn_n--; spawn_t = 5; sfx(S_SPAWN); return;
   }
 }
 void room_step(void) BANKED {

@@ -16,7 +16,7 @@ def still():
     for i in range(16):
         if i != who: g.set('en', 0, i, 'kind'); g.set('er', 0, i); g.set('et', 0, i)
     for i in range(6): g.set('it', 0, i, 'k')
-def pin(x, y): g.set('en', x << 8, who, 'x'); g.set('en', y << 8, who, 'y'); g.set('ex', x, who); g.set('ey', y, who); g.set('en', 30000, who, 'hp'); g.set('en', 255, who, 'stun'); [g.set('sh', 0, i, 'k') for i in range(24)]
+def pin(x, y): g.set('en', x << 8, who, 'x'); g.set('en', y << 8, who, 'y'); g.set('ex', x, who); g.set('ey', y, who); g.set('en', 30000, who, 'hp'); g.set('en', 255, who, 'stun'); [g.set('sh', 0, i, 'k') for i in range(40)]
 def ready(m):
     if g.get('cur') != m: g.run(4, ''); g.run(3, 'e'); g.run(60, '')
     assert g.get('cur') == m

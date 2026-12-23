@@ -7,7 +7,7 @@
    share, and the first of them; the others are in boss2.c and boss3.c. */
 u8 bo_on, bo_f, bo_x, bo_y, bo_m, bo_sf, bo_sx, bo_sy, bo_sm; i16 bo_hp, bo_max;      /* wanted picture, place (in tiles) and side; the ones on the screen */
 u8 who, b_st, b_i, b_hold, b_t, b_side, b_air, rage, mood, bx, by, px, py, fs, pm[6], bev; marine *prey; u8 __at(0xD000) seqr[64];
-static u8 ph, k, n, nf, nx, ny, nm, sn, buf, r0, head[19], flashing; static u16 fa, pain;
+static u8 ph, k, n, nf, nx, ny, nm, sn, buf, r0, head[19], flashing; static u16 fa, pain; u8 storms;
 u8 boss_bar, mk_n, mk_x[6], mk_y[6], mk_t[6]; static u8 mk_k[6];
 typedef struct { u8 b; u16 p; u8 w, h, cx, cy, x0, y0, x1, y1, hp, pain, bite; } giant;      /* bite: parts that don't hurt to touch */
 #define GI(a) ART(FILM_##a), a##_W, a##_H, a##_CX, a##_CY, a##_X0, a##_Y0, a##_X1, a##_Y1
@@ -65,7 +65,7 @@ FN void marks_step(void) {
 
 void boss_start(u8 w) BANKED {
   u8 i; alien *e = en; who = w; G = gi+w; bo_on = 1; bo_sf = 255; sn = 0; bo_x = bo_sx = (G->x0+G->x1) >> 1; bo_y = bo_sy = w == 4 ? (G->y0+G->y1) >> 1 : G->y0; bo_m = bo_sm = 0; fs = 0; buf = 8; b_air = 0; bev = 0; mk_n = 0; memset(mk_t, 0, 6);
-  bo_max = (i16)G->hp << 4; if (hard) bo_max += bo_max >> 2; if (co) bo_max += bo_max >> 1; bo_hp = bo_max; pain = 0; rage = 0; mood = 0; flashing = 0; memset(pm, 1, 6);
+  bo_max = (i16)G->hp << 4; bo_max += bo_max >> 1; if (hard) bo_max += bo_max >> 2; if (co) bo_max += bo_max >> 1; bo_hp = bo_max; pain = 0; rage = 0; mood = 0; flashing = 0; storms = 0; sto.on = 0; memset(pm, 1, 6);
   for (i = 0; i != 6; i++, e++) { memset(e, 0, sizeof(alien)); e->kind = K_GIANT; e->flags = F_BOSS | F_HEAVY | F_GHOST; er[i] = et[i] = 0; }
   st = B_RISE; i_ = 254; hold = 0; bo_f = 0; boss_bar = 44; hud_new = 1;
 }
@@ -79,7 +79,7 @@ void boss_hit(u8 p, u8 dmg, u8 ang, u8 how) BANKED {
   if (!dmg) dmg = 1; if (m > 1) pain += dmg; if (m == 3) pain += dmg;
   if (!(how & H_FIRE) || !(tick & 7)) { sfx(S_HIT); if (!flashing && !light_now && (opt & O_FLASH)) flashing = 9; }      /* not more often than that: nobody wants a strobe */
   bo_hp -= dmg; if (bo_hp < 0) bo_hp = 0;
-  b = (u16)((u16)bo_hp*11 >> 2)/(u8)((u16)bo_max >> 4); if (b > 44) b = 44; if (!b && bo_hp) b = 1; if (b != boss_bar) { boss_bar = b; hud_new = 1; }
+  b = (u16)(((u16)bo_hp >> 3)*11)/(u8)((u16)bo_max >> 5); if (b > 44) b = 44; if (!b && bo_hp) b = 1; if (b != boss_bar) { boss_bar = b; hud_new = 1; }
   if (!bo_hp) { ghost(1); bev = 2; st = B_DIE; if (who != 8) song(0); sfx(S_SHRIEK); quake(20); flash(3, 6); slow_t = 60; }
   else if (pain > (u16)G->pain << 1 && st != B_STUN) { pain = 0; bev = 1; sfx(S_SHRIEK); quake(10); flash(3, 4); }
 }
@@ -145,6 +145,17 @@ FN void harrower(void) {
     case B_STUN: if (r == 2) { mood = 0; idle(); } if (!(tick & 15)) fx_new(X_STEAM, ex[1]+(vrnd() & 15)-8, ey[1], 20, 1); break;
   }
 }
+/* twice in a fight, when a third of its health is gone and again when two are, a giant raises a storm: it stands where it is, can be
+   hurt everywhere, and shots come out of it in a pattern of its own. Whoever lasts, or hurts it enough, sees it fall over. 1: that is all it does now */
+static const u8 p_all[6] = { 2,2,2,2,2,2 };
+FN u8 storming(void) {
+  if (sto.on) {
+    if (!bev && sto.left) { if (roll() == 2) { i_ = 255; hold = 0; } if (!(tick & 15)) fx_new(X_STEAM, ex[0]+(vrnd() & 31)-16, ey[0]-(vrnd() & 15), 16, 1); storm_run(ex[0], ey[0]); return 1; }
+    if (!bev) { bev = 1; pain = 0; quake(8); } sto.on = 0; gold(0, 0, 255); gain(20); sfx(S_SHRIEK); return 0;
+  }
+  if (st != B_IDLE || bev || storms > 1 || bo_hp > (storms ? (bo_max >> 2)+(bo_max >> 3) : (bo_max >> 1)+(bo_max >> 3)+(bo_max >> 4))) return 0;
+  storm_begin((who << 1)+storms, hard ? 460 : 380); say(Y_STORM+(who << 1)+storms, 60); storms++; pain = 0; memcpy(pm, p_all, 6); sfx(S_ALARM); flash(6, 24); quake(10); return 1;
+}
 void boss_step(void) BANKED {
   if (mk_n) marks_step();
   if (!bo_on) return;
@@ -156,5 +167,6 @@ void boss_step(void) BANKED {
     else if (flashing == 8) { copy_far(room_bank, (u8 *)0x6C10, bgp+24, 32); pal_new |= P_BG; }
     else if (flashing == 6) { copy_far(room_bank, (u8 *)(0x6300+24), bgp+24, 32); pal_new |= P_BG; }
   }
+  if (storming()) return;
   if (!who) harrower(); else if (who < 5) giants_a(); else giants_b();
 }

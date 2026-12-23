@@ -76,15 +76,15 @@ def torso(m, who, kick=0., gun='rifle', bob=0., lean=0.):
     m.pop(); m.pop()
 
 
-def figure(who, run, phase, aim, moving=True, kick=0., gun='rifle'):
+def figure(who, run, phase, aim, moving=True, kick=0., gun='rifle', duck=0.):
     """run and aim: degrees, 0 south, clockwise on the screen (90 west)"""
     m = Model(); d = (aim-run+180) % 360-180; back = moving and abs(d) > 112
     ly = run+180 if back else run; ph = -phase if back else phase
     if not moving: ly = aim
     d2 = (aim-ly+180) % 360-180                      # the hips follow the gun a little
-    m.push(yaw=ly+d2*(.25 if moving else 0)); legs(m, who, ph, moving); m.pop()
+    m.push(yaw=ly+d2*(.25 if moving else 0)); legs(m, who, ph, moving, duck); m.pop()
     bob = abs(math.sin(2*math.pi*phase))*.9 if moving else 0
-    m.push(yaw=aim); torso(m, who, kick, gun, bob, 6 if moving and not back else 0); m.pop()
+    m.push(yaw=aim); torso(m, who, kick, gun, bob-duck*1.15, 16 if duck else 6 if moving and not back else 0); m.pop()
     return m
 
 

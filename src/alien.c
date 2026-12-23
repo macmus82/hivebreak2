@@ -51,7 +51,7 @@ u8 alien_new(u8 kind, u8 ax, u8 ay) BANKED {
 FN void gone(u8 i) { alien *a = en+i; cell_free(a->cell, z_n[a->sz]); a->kind = 0; er[i] = et[i] = 0; en_n--; }
 
 FN void drop(u8 a, u8 b) {
-  u8 i, r = rnd(); item *q = it;
+  u8 i, r = rnd(); item *q = it; if (cutting) r >>= 2;                      /* the cutter leaves more behind */
   if (r > 40) return;
   for (i = 0; i != NP; i++, q++) if (!q->k) { q->k = r < 9 ? I_MED : I_CORE; q->x = a; q->y = b+5; q->t = 255; q->a = 0; return; }
 }
@@ -64,7 +64,7 @@ FN void die(u8 i, u8 ang) {
     sfx(a->sz > Z_M ? S_BIGGORE : S_GORE);
   }
   if (a->cold > 90) { bullet *b = bu; u8 k = 0; sfx(S_SHATTER); for (n = 0; n != NB && k < 6; n++, b++) if (!b->k) { b->k = B_SHARD; b->x = (u16)bx << 8; b->y = (u16)by << 8; b->vx = SX(k*11+5); b->vy = SY(k*11+5); b->t = 14; b->dmg = 12; b->own = lead; b->hits = 1; b->last = i; b->a = k*11+5; b->tile = T_SHARD; b->at = 4; b->ev = 0; k++; } }
-  if (combo < 99) combo++; kills++; combo_t = 150; hud_new = 1; n = a->kind; gone(i);
+  if (combo < 99) combo++; if (combo && !(combo % 10)) { cores++; sfx(S_CORE); gain(20); } gain(3); gold(bx, by, 36); kills++; combo_t = 150; hud_new = 1; n = a->kind; gone(i); if (i == capt) captain_dead(bx, by);
   if (n == K_SAPPER) later(bx, by, 0); else if (n == K_PUFFER) later(bx, by, 1); else if (n == K_HUSK && rnd() < 70) alien_new(K_MITE, bx, by+6);
   if (n != K_SAPPER) drop(bx, by);
 }
@@ -76,6 +76,7 @@ void alien_hit(u8 i, u8 dmg, u8 ang, u8 how) BANKED {
   if (a->flags & F_BOSS) { boss_hit(i, dmg, ang, how); return; }
   if (a->kind == K_SLAG) { if (how & H_FIRE) return; if (how & H_COLD) dmg += 2; }
   else if (a->flags & F_HID) { a->flags &= ~F_HID; a->st = 3; a->t = 30; }                /* found it */
+  if (a->kind == K_NEST && (how & H_BLAST)) dmg = 255;                                    /* a blast shuts it at once */
   if (ward[i] && a->kind != K_PRIEST) { dmg = (dmg+3) >> 2; if (!(tick & 3)) fx_new(X_SPARK, ex[i], ey[i], 5, 0); }
   if ((a->flags & F_PLATE) && !(how & H_ALL) && !a->stun && a->cold < 91) {
     d = (ang-(a->dir << 3)-32) & 63;
@@ -107,7 +108,6 @@ FN void face(u8 a) { e->dir = ((a+4) >> 3) & 7; }
 FN u8 way(void) { u8 c, f; if (hitwall) det[ei] = 9; if (det[ei]) det[ei]--; else if (e->c) return pa; c = (y & 0xF0) | (x >> 4); f = flow[c]; if (f > 7) return pa; return ang_to(x, y, ((c & 15) << 4)+8+SX(f << 3)/4, (c & 0xF0)+10+SY(f << 3)/4); }
 #define NEXT(s, n) { e->st = s; e->t = n; }
 
-void shoot(u8 k, u8 sx, u8 sy, u8 ang, u8 v) BANKED { u8 i; shot *s = sh; for (i = 0; i != NS; i++, s++) if (!s->k) { s->k = k; s->x = (u16)sx << 8; s->y = (u16)sy << 8; s->vx = mul6(SX(ang), v); s->vy = mul6(SY(ang), v); s->t = 200; return; } }
 FN void fan(u8 n, u8 step, u8 v) { u8 a = pa-((n-1)*step >> 1); while (n) { shoot(1, x, y-6, a, v); a += step; n--; } }
 
 /* ways of moving that many share */
@@ -300,6 +300,7 @@ FN void look(void) {
     } else if (e->shown == 255) return;
   }
   a = e->pal | 8; if (e->flash) a = 10; else if (e->cold > 90 || e->shock) a = 12; else if (e->burn & 8) a = 11; else if (ward[ei] & 4) a = 12;
+  else if (ei == capt && (tick & 16)) a = 11;
   if (e->st == 250 && e->t > 5) a = 0;
   e->at = a;
 }
@@ -323,13 +324,3 @@ void aliens_step(void) BANKED {
   aliens_touch();
 }
 
-void shots_step(void) BANKED {
-  u8 i, j, a, b; shot *s = sh; marine *q = pl;
-  for (i = 0; i != 2; i++, q++) { box[i << 1] = PXH(q); box[(i << 1)+1] = q->act == A_RUN && !q->inv ? PYH(q)-8 : 240; }
-  shots_fly(); if (!sh_ev) return;
-  for (i = 0; i != NS; i++, s++) if (s->k & 0xE0) {
-    a = s->x >> 8; b = s->y >> 8;
-    if (s->k & 0x80) fx_new(X_SPARK, a, b, 5, 1); else { j = s->k & 0x40 ? 0 : 1; marine_hurt(j, 1, ang_to(a, b, PXH(pl+j), PYH(pl+j)-8)); }
-    s->k = 0;
-  }
-}
