@@ -4,21 +4,27 @@
 /* Puts everything on the screen: who is where, which picture they need, and the status bar. */
 effect fx[NF]; item it[NP];
 u8 mlist[2][24]; u16 mshown[2];
-FN void marine_show(u8 i) {
-  marine *m = pl+i; u8 sx = PXH(m)-shx, sy = PYH(m)-shy, a = ((m->gun+2) >> 2) & 15; u16 f, src; u8 b;
-  if (m->act == A_OUT) return;
-  if (m->act == A_DOWN) f = m->t > 23 ? 787 : 784+(m->t >> 3);
-  else if (m->cov && !m->trig && m->act == A_RUN) f = 788+a;                                  /* ducked */
-  else f = m->walk || (m->act == A_DASH && m->ddir != 64) ? 16+(((u16)m->run*6+(m->step >> 4)) << 4)+a : a;
-  if (f != mshown[i] && vq_left > 17) {
-    b = (i ? B_MAR_MARA : B_MAR_COLE)+(u8)(f >> 6); src = 0x4000+((f & 63) << 8);
-    copy_far(b, (u8 *)src, mlist[i], 24); vq(b, src+32, i ? 0x8100 : 0x8000, mlist[i][0] << 1); mshown[i] = f;
-  }
-  if (m->act == A_TAG && m->t < 12) sy -= (12-m->t) << 3;
-  if ((m->inv & 2) && m->act < A_TAG) { if (m->act != A_DASH || i == MARA) return; }
-  if (m->kick) { sx -= SX(m->gun) >> 5; sy -= SY(m->gun) >> 5; }
-  fd_p = mlist[i]; fd_t = i ? 16 : 0; fd_a = 0; fig_draw(sy, sx);
+/* one for each of them, with fixed addresses and bytes only: a third of the time it takes with pointers. Picture = j*16+a */
+#define SHOW(NAME, I, BANK, TO, TILE) FN void NAME(void) { \
+  static u8 sx, sy, a, j, f0, f1, b; u16 src; \
+  if (pl[I].act == A_OUT) return; \
+  a = (u8)(pl[I].gun+2) >> 2 & 15; \
+  if (pl[I].act == A_DOWN) { a = pl[I].t; a = a > 23 ? 3 : a >> 3; j = 49; } \
+  else if (pl[I].cov && !pl[I].trig && pl[I].act == A_RUN) { a += 4; j = a > 15 ? 50 : 49; a &= 15; }      /* ducked */ \
+  else if (pl[I].walk || (pl[I].act == A_DASH && pl[I].ddir != 64)) { j = pl[I].run; j += j << 1; j <<= 1; j += pl[I].step >> 4; j++; } else j = 0; \
+  f0 = (u8)(j << 4) | a; f1 = j >> 4; \
+  if ((f0 != ((u8 *)mshown)[I*2] || f1 != ((u8 *)mshown)[I*2+1]) && vq_left > 17) { \
+    b = BANK+(j >> 2); src = (u16)(0x40 | (f0 & 63)) << 8; \
+    copy_far(b, (u8 *)src, mlist[I], 24); vq(b, src+32, TO, mlist[I][0] << 1); ((u8 *)mshown)[I*2] = f0; ((u8 *)mshown)[I*2+1] = f1; \
+  } \
+  if ((pl[I].inv & 2) && pl[I].act < A_TAG) { if (I == MARA || pl[I].act != A_DASH) return; } \
+  sx = PXH(pl+I)-shx; sy = PYH(pl+I)-shy; \
+  if (pl[I].act == A_TAG && pl[I].t < 12) sy -= (u8)(12-pl[I].t) << 3; \
+  if (pl[I].kick) { a = pl[I].gun; sx -= SX(a) >> 5; sy -= SY(a) >> 5; } \
+  fd_p = mlist[I]; fd_t = TILE; fd_a = 0; fig_draw(sy, sx); \
 }
+SHOW(cole_show, COLE, B_MAR_COLE, 0x8000, 0)
+SHOW(mara_show, MARA, B_MAR_MARA, 0x8100, 16)
 
 FN void pair(u8 y, u8 x, u8 t, u8 a) { spr(y, x, t, a); spr(y, x+8, t+2, a); }
 FN void twin(u8 y, u8 x, u8 t, u8 a) { spr(y, x, t, a); spr(y, x+8, t, a | 0x20); }
@@ -58,7 +64,8 @@ FN void sky_show(void) {
   if (sky_t > 126) { i = (140-sky_t) << 1; if (y > i+16) y -= (140-sky_t) << 3 < y ? 0 : 0; }
   if (sky_t < 12 && (tick & 2)) return;
   if (sky_t < 127) { spr(y-8, x-8, 120, 12); spr(y-8, x, 122, 12); spr(y-8, x+8, 124, 12); spr(y-8, x+16, 126, 12); if (y < 16) return; y -= 16; }
-  while (1) { if (a & 0x20) { spr(y, x+8, t, a); spr(y, x, t+2, a); } else { spr(y, x, t, a); spr(y, x+8, t+2, a); } if (y < 16) break; y -= 16; }
+  { u8 *o = oam+(on << 2), l = x+8, r = x; if (!(a & 0x20)) { l = x; r = x+8; }      /* straight into the table: up to ten pairs */
+    while (on < 39) { *o++ = y; *o++ = l; *o++ = t; *o++ = a; *o++ = y; *o++ = r; *o++ = t+2; *o++ = a; on += 2; if (y < 16) break; y -= 16; } }
 }
 static const u8 it_t[9] = { 0, T_MED, T_CORE, T_CRATE, T_LOG, T_HEART, T_MED, T_CORE, T_SKULL }, it_a[9] = { 0, 3, 4, 3, 4, 3, 3, 4, 3 };
 FN void items_show(void) { u8 i, x, y; item *q = it; for (i = 0; i != NP; i++, q++) if (q->k && (q->t > 40 || q->k > I_CORE || (q->a & 4))) { x = q->x-shx+4; y = q->y-shy+4-((q->a >> 4) & 1); if (x > 172 || y > 160) continue; if (q->k == I_CRATE) twin(y, x-4, T_CRATE, 3); else { spr(y, x, it_t[q->k], it_a[q->k]); if (q->k >= I_HEART && (q->a & 8)) { spr(y-7, x-8, T_FLAKE, 3); spr(y+3, x+9, T_FLAKE, 3); } } } }
@@ -75,7 +82,10 @@ FN void signs_show(void) {
 /* where something will come down */
 FN void marks_show(void) { u8 i, x, y; for (i = tick & 1; i < 6; i += 2) if (mk_t[i] && (mk_t[i] < 14 || (mk_t[i] & 8))) { x = mk_x[i]-shx+4; y = mk_y[i]-shy+8; if ((u8)(x+8) < 180 && y < 160) twin(y, x-4, T_RING, 3); } }
 /* a ring on the floor to stand in */
-FN void ring_show(void) { u8 i, a = (tick >> 1)+(tick & 1 ? 4 : 0), x, y; for (i = 0; i != 8; i++, a += 8) { x = sp_x+mul6(SX(a), sp_r)-shx+4; y = sp_y+mul6(SY(a), sp_r-(sp_r >> 2))-shy+8; if ((u8)(x+8) < 180 && y < 160) spr(y, x, T_DOTS, prog & 1 ? 3 : 4); } }
+/* its dots lie on an ellipse 38 wide and 29 high (sp_r is always 38) */
+static const i8 ring_x[64] = { 0,-3,-7,-11,-14,-17,-21,-24,-26,-29,-31,-33,-35,-36,-37,-38,-38,-38,-37,-36,-35,-33,-31,-29,-26,-24,-21,-17,-14,-11,-7,-3,0,3,7,11,14,17,21,24,26,29,31,33,35,36,37,38,38,38,37,36,35,33,31,29,26,24,21,17,14,11,7,3 },
+  ring_y[64] = { 29,29,28,27,26,25,24,22,20,18,16,13,10,8,5,2,0,-2,-5,-8,-10,-13,-16,-18,-20,-22,-24,-25,-26,-27,-28,-29,-29,-29,-28,-27,-26,-25,-24,-22,-20,-18,-16,-13,-10,-8,-5,-2,0,2,5,8,10,13,16,18,20,22,24,25,26,27,28,29 };
+FN void ring_show(void) { u8 i, a = (tick >> 1)+(tick & 1 ? 4 : 0), x, y, u = sp_x-shx+4, v = sp_y-shy+8, c = prog & 1 ? 3 : 4; for (i = 0; i != 8; i++, a += 8) { a &= 63; x = u+ring_x[a]; y = v+ring_y[a]; if ((u8)(x+8) < 180 && y < 160) spr(y, x, T_DOTS, c); } }
 /* rain, ash, sparks: they come last, so they give way when there is no room */
 static const struct { u8 t, a; i8 vx, vy; } wk[8] = { { 0,0,0,0 }, { T_FLAKE,0,-1,1 }, { T_RAIN,4,-2,5 }, { T_FLAKE,0,0,7 }, { T_FLAKE,7,1,-1 }, { T_FLAKE,3,0,-1 }, { T_FLAKE,4,0,3 }, { T_FLAKE,4,1,0 } };
 FN void weather_show(void) {
@@ -90,22 +100,26 @@ FN void target_show(void) {
   r = er[i]+2; x = ex[i]-shx+8; y = ey[i]-shy+16; spr(y-r, x-r, T_RET, 4); spr(y-r, x+r-8, T_RET, 0x24); spr(y+r-16, x-r, T_RET, 0x44); spr(y+r-16, x+r-8, T_RET, 0x64);
 }
 
+static u8 cam_u, cam_v, cam_p;                              /* where it wants to be: worked out for every second picture */
 FN void camera(void) {
-  marine *m = pl+cur; i16 tx = (i16)PXH(m)-80+(SX(m->gun) >> 2), ty = (i16)PYH(m)-70+(SY(m->gun) >> 2); i8 d;
+  i8 d;
+  if ((cam_p ^= 1)) {
+  marine *m = pl+cur; i16 tx = (i16)PXH(m)-80+(SX(m->gun) >> 2), ty = (i16)PYH(m)-70+(SY(m->gun) >> 2);
   if (bo_on) {                                            /* with a giant about, both have to be seen */
     u8 q = bx; tx = ((i16)PXH(m)+q)/2-80; if (tx < (i16)PXH(m)-140) tx = (i16)PXH(m)-140; if (tx > (i16)PXH(m)-20) tx = (i16)PXH(m)-20; ty = (i16)PYH(m)-114; if (ty < (bo_sy << 3)-8) ty = (bo_sy << 3)-8; if (ty > (i16)PYH(m)-30) ty = (i16)PYH(m)-30;
   }
-  if (tx < 0) tx = 0; if (tx > 96) tx = 96; if (ty < 0) ty = 0; if (ty > 96) ty = 96;
-  d = (i8)((u8)tx-camx); camx += d > 7 ? (d >> 3) : d < -7 ? -((-d) >> 3) : (tick & 3) ? 0 : d > 0 ? 1 : d < 0 ? -1 : 0;
-  d = (i8)((u8)ty-camy); camy += d > 7 ? (d >> 3) : d < -7 ? -((-d) >> 3) : (tick & 3) ? 0 : d > 0 ? 1 : d < 0 ? -1 : 0;
+  if (tx < 0) tx = 0; if (tx > 96) tx = 96; if (ty < 0) ty = 0; if (ty > 96) ty = 96; cam_u = (u8)tx; cam_v = (u8)ty;
+  }
+  d = (i8)(cam_u-camx); camx += d > 7 ? (d >> 3) : d < -7 ? -((-d) >> 3) : (tick & 3) ? 0 : d > 0 ? 1 : d < 0 ? -1 : 0;
+  d = (i8)(cam_v-camy); camy += d > 7 ? (d >> 3) : d < -7 ? -((-d) >> 3) : (tick & 3) ? 0 : d > 0 ? 1 : d < 0 ? -1 : 0;
   shx = camx; shy = camy;
   if (shake) { shake--; shx += (vrnd() & 3)-1; shy += (vrnd() & 3)-1; if (shx > 200) shx = 0; if (shx > 96) shx = 96; if (shy > 200) shy = 0; if (shy > 96) shy = 96; }
   scx = shx; scy = shy;
 }
-void cam_snap(void) BANKED { u8 x = PXH(pl+cur), y = PYH(pl+cur); camx = x < 80 ? 0 : x > 176 ? 96 : x-80; camy = y < 70 ? 0 : y > 166 ? 96 : y-70; }
+void cam_snap(void) BANKED { u8 x = PXH(pl+cur), y = PYH(pl+cur); camx = x < 80 ? 0 : x > 176 ? 96 : x-80; camy = y < 70 ? 0 : y > 166 ? 96 : y-70; cam_p = 0; }
 /* two players: an arrow at the edge points to the partner who is out of sight */
 FN void mate_show(void) {
-  marine *m = pl+(cur^1); i16 x = (i16)PXH(m)-shx+4, y = (i16)PYH(m)-shy-2; u8 o = 0; if (m->act == A_OUT || (tick & 8)) return;
+  marine *m = pl+(cur^1); i16 x = (i16)PXH(m)-shx+4, y = (i16)PYH(m)-shy-2; u8 o = 0; if (m->act == A_OUT) return;
   if (x < 0) { x = 5; o = 1; } else if (x > 160) { x = 154; o = 1; } if (y < 4) { y = 16; o = 1; } else if (y > 140) { y = 124; o = 1; }
   if (o) spr(y, x, T_BALL, m->act == A_DOWN ? 3 : 4);
 }
@@ -125,8 +139,11 @@ FN void core_show(void) {
   if ((near_t || sto.on) && m->act == A_RUN && !m->inv) spr(y, x+1, T_FLAKE, tick & 2 ? 4 : 3);
 }
 void draw(void) BANKED {
+  settle();
+  if (light_want != light_now) { room_light(light_want); bo_col = 0; }
+  if (bo_col) { copy_far(room_bank, (u8 *)(bo_col == 1 ? 0x6C10 : 0x6300+24), bgp+24, 32); pal_new |= P_BG; bo_col = 0; }
   camera(); on = 0; rot = (rot+5) & 15; reload_show(); core_show(); if (sky_t) sky_show(); else if (sky_up) { sky_up = 0; boom_c[1] = 255; }
-  marine_show(cur); if (co) { marine_show(cur^1); mate_show(); }
+  if (cur) { mara_show(); if (co) cole_show(); } else { cole_show(); if (co) mara_show(); } if (co && !(tick & 8)) mate_show();
   if (!(tick & 1)) target_show();
   { u8 *q = shot_look+2; *q++ = tick & 4 ? T_ACID0 : T_ACID1; *q++ = 7; *q++ = tick & 8 ? T_FLAME0 : T_FLAME1; *q++ = 7; *q++ = tick & 4 ? T_ACID1 : T_ACID0; *q++ = 4; *q++ = tick & 4 ? T_PELLET : T_FLAKE; *q = 3; } shots_draw();
   aliens_draw(); bullets_show(); bullets_draw(); if (it_n) items_show(); if (gate_open) signs_show(); if (sp_r) ring_show(); if (mk_n) marks_show(); helpers_show(); fx_draw(); if (big_n) fx_show();

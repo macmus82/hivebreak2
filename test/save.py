@@ -14,7 +14,7 @@ def leave(g):
         if g.get('depth') != k and g.get('wy') == 128: break
 def boot(mem):
     g = GB(boot=0); p, n = cart(g); C.memmove(p, bytes(mem), n); g.run(330); return g
-g = GB(); g.watch(at='_frame'); start(g); g.tap('a'); g.run(20); g.tap('a'); g.run(60)
+g = GB(); g.watch(at='_post'); start(g); g.tap('a'); g.run(20); g.tap('a'); g.run(60)
 while g.get('wy') != 128 or not g.get('area'): g.tap('s'); g.run(30)      # past the story
 g.run(120); leave(g); g.run(60); leave(g); g.run(60)
 p, n = cart(g); before = bytes(p[:n]); old = g.get('depth'); buf = (C.c_uint32*4000)(); L.m_saves(buf, 4000); leave(g); W = [(buf[i] >> 8, buf[i] & 255) for i in range(L.m_savesn())]; new = g.get('depth')

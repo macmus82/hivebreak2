@@ -133,7 +133,7 @@ if what.startswith('capt'):
         if q != 255:
             if not n: c0 = g.get('cores') | g.get('cores', 1) << 8; kind = g.get('en', q, 'kind'); hp = g.get('en', q, 'hp')
             n += 1; seen += bool(g.rd(0xC460)); most = max(most, sum(1 for z in range(40) if g.get('sh', z, 'k') & 3)); n % 60 == 0 and len(ims) < 12 and ims.append(g.shot())
-        elif n: break
+        elif n: g.run(2, ''); break                          # to the end of that step
         elif f > 900 and f % 150 == 0:                        # the waves before it fall quickly
             for i in range(16): g.get('er', i) and g.set('en', 1, i, 'hp')
     m = sum(1 for i in range(6) if g.get('it', i, 'k') == 1); gold = sum(1 for z in range(40) if g.get('sh', z, 'k') & 4); other = sum(1 for z in range(40) if g.get('sh', z, 'k') & 3)

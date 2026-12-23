@@ -30,38 +30,42 @@ FN u8 spec_b(bullet *b, u8 i) {
       if (b->t < 170) { marine *q = pl+own; if ((u8)(PXH(q)-bx+10) < 20 && (u8)(PYH(q)-9-by+10) < 20) { b->k = 0; if (q->streak < 5) q->streak++; sfx(S_CATCH); return 1; } if (b->t < 3) { b->t = 3; saw_home(b); } }
       return 0;
     case B_BALL:
-      if (b->t & 1) { shot *s = sh; for (j = 0; j != NS; j++, s++) if (s->k && dist8(bx, by, s->x >> 8, s->y >> 8) < 60) { f = ang_to(s->x >> 8, s->y >> 8, bx, by); s->vx = mul6(SX(f), 30); s->vy = mul6(SY(f), 30); if (dist8(bx, by, s->x >> 8, s->y >> 8) < 7) s->k = 0; } }
+      if (b->t & 1) {                                       /* a quarter of the shots at a time: each is steered in every eighth step, and slower at the end so that it stops in the middle */
+        shot *s; j = (b->t >> 1) & 3; for (s = sh+j; j < NS; j += 4, s += 4) if (s->k && (c = dist8(bx, by, s->x >> 8, s->y >> 8)) < 60) { if (c < 7) { s->k = 0; continue; } f = ang_to(s->x >> 8, s->y >> 8, bx, by); c = c < 15 ? c << 1 : 30; s->vx = mul6(SX(f), c); s->vy = mul6(SY(f), c); }
+      }
       else for (j = (b->t >> 1) & 1; j < NE; j += 2) if (er[j] && !(en[j].flags & (F_BOSS | F_HEAVY)) && dist8(bx, by, ex[j], ey[j]) < 58) { f = ang_to(ex[j], ey[j], bx, by); { u16 u = en[j].x+(i16)SX(f)*10, v = en[j].y+(i16)SY(f)*10; if ((en[j].flags & F_FLY) || !(cm[((u8)(v >> 8) & 0xF0) | ((u8)(u >> 8) >> 4)] & C_WALK)) { en[j].x = u; en[j].y = v; } }      /* not into walls */ if (!(b->t & 14)) alien_hit(j, 1, f, H_ALL); }
       return 0;
   }
   return 0;
 }
-void bullets_step(void) BANKED {
-  u8 i, j, c, f, bx, by, how, ev; bullet *b = bu; u16 n;
-  bullets_fly(); if (!bu_ev && !bu_sp) return; bu_sp = 0;
-  for (i = 0; i != NB; i++, b++) {
-    if (!b->k) continue;
-    if (b->k > B_FROST) { bu_sp = 1; if (spec_b(b, i)) continue; }
-    ev = b->ev; if (!ev) { if (b->k == B_SAW) b->last = 255; continue; }
-    b->ev = 0; bx = b->x >> 8; by = b->y >> 8;
-    if (ev == 1) {                                        /* its time is up */
-      if (b->k == B_FLAME && !(rnd() & 7)) { b->k = B_PATCH; bu_sp = 1; b->tile = T_FLAME0; b->at = 3; b->t = 130; b->y += 0x500; continue; }
-      if (b->k == B_SAW) { b->t = 3; saw_home(b); continue; }
-      if (b->k == B_BALL) blast(bx, by, 34, b->dmg, 0); else if (b->k == B_ROCKET) blast(bx, by, 16, b->dmg, 0);
-      b->k = 0; continue;
-    }
-    if (ev == 2) {                                        /* a wall */
-      c = ((by+6) & 0xF0) | (bx >> 4); f = cm[c]; if (f & C_PROP) prop_hit(c, b->dmg);
-      if (b->k == B_SAW) { if (b->t > 3) { n = b->x-((i16)b->vx << 4); if (cm[((by+6) & 0xF0) | ((u8)(n >> 8) >> 4)] & C_SHOT) { b->vy = -b->vy; b->y += (i16)b->vy << 5; } else { b->vx = -b->vx; b->x += (i16)b->vx << 5; } sfx(S_CLINK); if (!--b->hits) b->t = 4; } continue; }
-      if (b->k == B_BALL) { b->x -= (i16)b->vx << 4; b->y -= (i16)b->vy << 4; b->vx = b->vy = 0; continue; }
-      if (b->k == B_ROCKET) blast(bx, by, 16, b->dmg, 0); else if (b->k < B_FLAME) fx_new(X_SPARK, bx, by, 5, 0);
-      b->k = 0; continue;
-    }
-    j = ev & 15; if (b->k == B_BALL || (j == b->last && b->k != B_ROCKET)) continue;
-    if (b->k == B_ROCKET) { b->k = 0; blast(bx, by, 16, b->dmg, 0); continue; }
-    how = b->k == B_FLAME ? H_FIRE : b->k == B_FROST ? H_COLD : b->k == B_SAW ? H_ALL : b->k == B_PELLET ? H_PUSH : 0;
-    if (b->hits && b->k <= B_PELLET) how |= H_HAND;
-    alien_hit(j, cross(j, b->own, b->dmg), b->k == B_SAW ? ang_to(bx, by, ex[j], ey[j]) : b->a, how);
-    b->last = j; if (b->hits) { if (b->k != B_SAW) b->hits--; } else b->k = 0;
+FN void one(bullet *b, u8 i) {                             /* something special, or something happened to it */
+  u8 j, c, f, bx, by, how, ev; u16 n;
+  if (b->k > B_FROST) { bu_sp = 1; if (spec_b(b, i)) return; }
+  ev = b->ev; if (!ev) { if (b->k == B_SAW) b->last = 255; return; }
+  b->ev = 0; bx = b->x >> 8; by = b->y >> 8;
+  if (!b->t && b->k == B_BALL) ev = 1;                  /* its last step touched a wall or an alien: it bursts all the same */
+  if (ev == 1) {                                        /* its time is up */
+    if (b->k == B_FLAME && !(rnd() & 7)) { b->k = B_PATCH; bu_sp = 1; b->tile = T_FLAME0; b->at = 3; b->t = 130; b->y += 0x500; return; }
+    if (b->k == B_SAW) { b->t = 3; saw_home(b); return; }
+    if (b->k == B_BALL) blast(bx, by, 34, b->dmg, 0); else if (b->k == B_ROCKET) blast(bx, by, 16, b->dmg, 0);
+    b->k = 0; return;
   }
+  if (ev == 2) {                                        /* a wall */
+    c = ((by+6) & 0xF0) | (bx >> 4); f = cm[c]; if (f & C_PROP) prop_hit(c, b->dmg);
+    if (b->k == B_SAW) { if (b->t > 3) { n = b->x-((i16)b->vx << 4); if (cm[((by+6) & 0xF0) | ((u8)(n >> 8) >> 4)] & C_SHOT) { b->vy = -b->vy; b->y += (i16)b->vy << 5; } else { b->vx = -b->vx; b->x += (i16)b->vx << 5; } sfx(S_CLINK); if (!--b->hits) b->t = 4; } return; }
+    if (b->k == B_BALL) { b->x -= (i16)b->vx << 4; b->y -= (i16)b->vy << 4; b->vx = b->vy = 0; return; }
+    if (b->k == B_ROCKET) blast(bx, by, 16, b->dmg, 0); else if (b->k < B_FLAME) fx_new(X_SPARK, bx, by, 5, 0);
+    b->k = 0; return;
+  }
+  j = ev & 15; if (b->k == B_BALL) return; if (j == b->last && b->k != B_ROCKET) { if (!b->t) b->k = 0; return; }
+  if (b->k == B_ROCKET) { b->k = 0; blast(bx, by, 16, b->dmg, 0); return; }
+  how = b->k == B_FLAME ? H_FIRE : b->k == B_FROST ? H_COLD : b->k == B_SAW ? H_ALL : b->k == B_PELLET ? H_PUSH : 0;
+  if (b->hits && b->k <= B_PELLET) how |= H_HAND;
+  alien_hit(j, cross(j, b->own, b->dmg), b->k == B_SAW ? ang_to(bx, by, ex[j], ey[j]) : b->a, how);
+  b->last = j; if (b->hits && b->t) { if (b->k != B_SAW) b->hits--; } else b->k = 0;
+}
+void bullets_step(void) BANKED {
+  u8 l = 0, k; const u8 *q = (const u8 *)bu;                  /* bu lies at the start of a page, 16 bytes each */
+  bullets_fly(); if (!bu_ev && !bu_sp) return; bu_sp = 0;
+  do { k = q[l]; if (k && (k > B_FROST || q[(u8)(l | 15)])) one(bu+(l >> 4), l >> 4); l += 16; } while (l);
 }

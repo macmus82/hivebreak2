@@ -4,7 +4,7 @@
 /* HIVEBREAK 2. This file never leaves the first bank: interrupts, copies, small helpers. */
 u8 __at(0xC000) oam[160]; u8 __at(0xC100) vqb[256]; u8 __at(0xC200) bgp[64]; u8 __at(0xC240) obp[64]; u8 __at(0xC280) hudb[64]; u8 __at(0xC2C0) mqb[64];
 u8 __at(0xC300) cm[256]; u8 __at(0xC400) ex[16]; u8 __at(0xC410) ey[16]; u8 __at(0xC420) er[16];
-volatile u8 ready, frames; u8 tick, vq_n, vq_h, vq_left, mq_n, pal_new, hud_new, hud_go, scx, scy, wy, lcdc_v, late; u8 on;
+volatile u8 ready, frames; u8 tick, vq_t, vq_e, vq_h, vq_left, mq_n, mq_g, pal_new, pal_g, hud_new, hud_go, scx, scy, wy, lcdc_v, due; u8 on;
 u8 *fd_p; u8 fd_t, fd_a, fd_bank; u16 rs, vrs; u8 pad[2], pad0[2], hit[2], let[2]; u8 co, me;
 static u8 save_b;
 void play(void) BANKED;
@@ -13,9 +13,11 @@ const u8 rl_at[N_WPN] = { 2,  1,  2,  3,  3,  2,  2,  2,  3,  1,  3,  1 };      
 const i8 sn64[80] = { 0,6,12,19,24,30,36,41,45,49,53,56,59,61,63,64,64,64,63,61,59,56,53,49,45,41,36,30,24,19,12,6,0,-6,-12,-19,-24,-30,-36,-41,-45,-49,-53,-56,-59,-61,-63,-64,-64,-64,-63,-61,-59,-56,-53,-49,-45,-41,-36,-30,-24,-19,-12,-6,0,6,12,19,24,30,36,41,45,49,53,56,59,61,63,64 };
 
 /* ---------------------------------------------------------------- the blank
-   Nothing is worked out here. The game hands over a finished list (ready = 1) and this performs it. Every piece is
-   started only while the screen line says there is time; what is left over is done in the next blank, and until then the
-   game waits. Interrupts stay on, so the sample player and the cable are never late. */
+   Nothing is worked out here. The game hands over a finished list (post(): ready = 1) and this performs it. Every piece is
+   started only while the screen line says there is time; what is left over is done in the next blank. The game may go on
+   meanwhile and put more on the lists: only what was there at post() is touched (up to vq_e, mq_g, pal_g), and only this
+   moves vq_h. Interrupts stay on, so the sample player and the cable are never late; only the look at the clock and the start of a
+   copy are one: an interrupt in between would push the copy out of the blank. */
 FN void vbl_isr(void) __naked NONBANKED {
   __asm
     ldh a, (_SVBK_REG + 0)
@@ -38,7 +40,7 @@ FN void vbl_isr(void) __naked NONBANKED {
     ldh (_WY_REG + 0), a
     ld a, (_lcdc_v)
     ldh (_LCDC_REG + 0), a
-    ld a, (_pal_new)
+    ld a, (_pal_g)
     or a
     jr z, 20$
     ld e, a
@@ -59,23 +61,29 @@ FN void vbl_isr(void) __naked NONBANKED {
     call 80$
 13$:
     xor a
-    ld (_pal_new), a
+    ld (_pal_g), a
 20$:
-    ld a, (_vq_n)          ; pictures
-    or a
-    jr z, 40$
+    ld a, (_vq_e)          ; pictures
     ld b, a
-    ldh a, (__current_bank)
-    ld (_save_b), a
     ld a, (_vq_h)
+    cp a, b
+    jr z, 40$
     ld l, a
     ld h, #0xC1
+    ldh a, (__current_bank)
+    ld (_save_b), a
 21$:
+    di                     ; nothing may come between looking at the clock and starting
     ldh a, (_LY_REG + 0)
     cp #144
     jr c, 30$
-    cp #152
-    jr nc, 30$
+    add a, a               ; every piece knows the last line on which it may begin: twice that, with the bank of the target in bit 0
+    ld e, a
+    inc l
+    ld a, (hl)
+    dec l
+    cp a, e
+    jr c, 30$
     ld a, (hl+)
     ldh (__current_bank), a
     ld (#0x2000), a
@@ -93,29 +101,31 @@ FN void vbl_isr(void) __naked NONBANKED {
     ldh (_SVBK_REG + 0), a
     ld a, (hl)
     ldh (_HDMA5_REG + 0), a
+    ei
     inc l
-    dec b
+    ld a, l
+    cp a, b
     jr nz, 21$
 30$:
+    ei
     ld a, #1
     ldh (_SVBK_REG + 0), a
     ld a, l
     ld (_vq_h), a
-    ld a, b
-    ld (_vq_n), a
     xor a
     ldh (_VBK_REG + 0), a
     ld a, (_save_b)
     ldh (__current_bank), a
     ld (#0x2000), a
-    ld a, b
-    or a
+    ld a, l
+    cp a, b
     jr nz, 90$             ; no time left: the rest next time
 40$:
-    ld a, (_mq_n)          ; changed places on the map
+    ld a, (_mq_g)          ; changed places on the map
     or a
     jr z, 60$
     ld b, a
+    di                     ; 16 of them take a good two lines
     ldh a, (_LY_REG + 0)
     cp #144
     jr c, 90$
@@ -146,9 +156,9 @@ FN void vbl_isr(void) __naked NONBANKED {
     ld (de), a
     dec c
     jr nz, 42$
+    ei
     xor a
     ldh (_VBK_REG + 0), a
-    ld (_mq_n), a
 60$:
     xor a
     ld (_ready), a
@@ -176,30 +186,30 @@ void vbl_tail(void) NONBANKED { snd_tick(); }
 
 /* ---------------------------------------------------------------- lists for the blank */
 void vq(u8 bank, u16 src, u16 dst, u8 n) NONBANKED {
-  u8 *p = vqb+(u8)(vq_h+(vq_n << 3));
-  *p++ = bank; *p++ = dst & 1; *p++ = src >> 8; *p++ = (u8)src; *p++ = (dst >> 8) & 0x1F; *p++ = (u8)dst & 0xF0; *p++ = dst & 2 ? 2 : 1; *p = n-1;
-  vq_n++; n += 3; vq_left = vq_left > n ? vq_left-n : 0;
+  u8 *p = vqb+vq_t;                                     /* a ring of 32: this end is ours, the other one is the blank's */
+  u8 k = n+4, l = (u8)(152*2); while (k > 14 && l > (u8)(147*2)) { k -= 14; l -= 2; }      /* the copier does 14 tiles a line; the blank ends with line 153 */
+  *p++ = bank; *p++ = l | (dst & 1); *p++ = src >> 8; *p++ = (u8)src; *p++ = (dst >> 8) & 0x1F; *p++ = (u8)dst & 0xF0; *p++ = dst & 2 ? 2 : 1; *p = n-1;
+  vq_t += 8; n += 3; vq_left = vq_left > n ? vq_left-n : 0;
 }
 void mq(u16 at, u8 t, u8 a) NONBANKED { u8 *p; if (mq_n >= 16) return; p = mqb+(mq_n << 2); *p++ = (u8)at; *p++ = at >> 8; *p++ = t; *p = a; mq_n++; vq_left = vq_left > 2 ? vq_left-2 : 0; }
 
-static u8 last_f, soft;                               /* the last blank we waited for; steps since then that didn't wait */
-void frame(void) NONBANKED {
-  u8 *p = oam+(on << 2), f;
+/* waits until the blank has taken over the last picture. Before anything it may still read is changed: sprites, colours, status bar */
+void settle(void) NONBANKED {
+  u8 *p, *q, n;
+  while (ready) { __asm__("halt\nnop"); }
+  if (!mq_g) return;
+  n = mq_n-mq_g; mq_n = n; p = mqb; q = p+(mq_g << 2); mq_g = 0; n <<= 2; while (n) { *p++ = *q++; n--; }      /* what has been added since */
+}
+/* hands a finished picture to the blank, and doesn't wait */
+void post(void) NONBANKED {
+  u8 *p = oam+(on << 2);
   while (on < 40) { *p = 0; p += 4; on++; }           /* put the unused ones away */
   on = 0;
   if (hud_go) { hud_go = 0; vq(1, (u16)hudb, 0x9C00, 2); vq(1, (u16)hudb+32, 0x9C20, 2); }
-  ready = 1;
-  while (ready) { __asm__("halt\nnop"); }
-  vq_h = 0; vq_n = 0; f = frames; late = f-last_f-1-soft; last_f = f; soft = 0;
-  vq_left = 88;
-  pads(); tick++;
+  vq_e = vq_t; mq_g = mq_n; pal_g = pal_new; pal_new = 0; vq_left = 88; ready = 1;
 }
-/* the end of a step without a picture. What is queued can wait for the next step's picture while there is room for that
-   one's too; then go straight on, so the time this step didn't use helps the next. (Boss films need theirs at once.) */
-void half(void) NONBANKED {
-  if (vq_left < 40 || mq_n > 4) { on = 40; frame(); return; }
-  soft++; pads(); tick++;
-}
+/* a picture for everything that isn't the game itself: menus, fades, loading. on = 40: the figures stay as they are */
+void frame(void) NONBANKED { settle(); post(); settle(); due = frames+1; pads(); tick++; }
 void wait(u8 n) NONBANKED { while (n--) frame(); }
 
 /* ---------------------------------------------------------------- small things */
@@ -208,7 +218,34 @@ u8 peek_far(u8 bank, u16 src) NONBANKED { u8 b = _current_bank, v; SWITCH_ROM(ba
 u8 rnd(void) NONBANKED { rs ^= rs << 7; rs ^= rs >> 9; rs ^= rs << 8; return (u8)rs; }
 u8 vrnd(void) NONBANKED { vrs ^= vrs << 7; vrs ^= vrs >> 9; vrs ^= vrs << 8; return (u8)vrs; }
 u8 rndn(u8 n) NONBANKED { return (u8)(((u16)rnd()*n) >> 8); }
-i8 mul6(i8 s, u8 k) NONBANKED { return s < 0 ? -(i8)(((u16)(u8)-s*k) >> 6) : (i8)(((u16)(u8)s*k) >> 6); }
+/* s*k/64, rounded towards nothing. A = s, E = k; answer in A */
+i8 mul6(i8 s, u8 k) __naked NONBANKED {
+  s; k;
+  __asm
+    ld c, a
+    bit 7, a
+    jr z, 1$
+    cpl
+    inc a
+1$:
+    ld hl, #0
+    ld d, h
+    .rept 8
+    add hl, hl
+    add a, a
+    jr nc, .+3
+    add hl, de
+    .endm
+    add hl, hl
+    add hl, hl
+    ld a, h
+    bit 7, c
+    ret z
+    cpl
+    inc a
+    ret
+  __endasm;
+}
 /* angle by the longer and the shorter side, both brought under 16 */
 static const u8 atn[256] = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,0,5,8,8,8,8,8,8,8,8,8,8,8,8,8,8,0,3,6,8,8,8,8,8,8,8,8,8,8,8,8,8,0,2,5,7,8,8,8,8,8,8,8,8,8,8,8,8,0,2,4,6,7,8,8,8,8,8,8,8,8,8,8,8,0,2,3,5,6,7,8,8,8,8,8,8,8,8,8,8,0,1,3,4,5,6,7,8,8,8,8,8,8,8,8,8,0,1,2,4,5,6,7,7,8,8,8,8,8,8,8,8,0,1,2,3,4,5,6,7,7,8,8,8,8,8,8,8,0,1,2,3,4,5,6,6,7,7,8,8,8,8,8,8,0,1,2,3,4,4,5,6,6,7,8,8,8,8,8,8,0,1,2,2,3,4,5,5,6,7,7,8,8,8,8,8,0,1,2,2,3,4,4,5,6,6,7,7,8,8,8,8,0,1,1,2,3,3,4,5,5,6,6,7,7,8,8,8,0,1,1,2,3,3,4,4,5,6,6,6,7,7,8,8 };
 u8 ang_to(u8 x0, u8 y0, u8 x1, u8 y1) NONBANKED {
@@ -431,10 +468,12 @@ u8 see(u8 x0, u8 y0, u8 x1, u8 y1) __naked NONBANKED {
     jp (hl)
   __endasm;
 }
-/* how much of this frame is gone, in screen lines. Only pictures may depend on it, never the game */
-u8 spent(void) NONBANKED {                             /* screen lines since this step should have begun; 255: it is late */
-  u8 l, d = frames-last_f; if (d < soft) return 0; if (d != soft) return 255; l = LY_REG; return l > 143 ? l-144 : l+10;
-}
+/* how much of this frame is gone, in screen lines. due: the blank at which the picture of this step should be taken over. 0: that is
+   still more than a frame away, 255: it has gone by. Only pictures may depend on it, never the game */
+static u8 blanks(void) NONBANKED { u8 f, p; do { f = frames; p = IF_REG & VBL_IFLAG; } while (f != frames); return p ? f+1 : f; }      /* one may have begun and still wait for another interrupt */
+u8 spent(void) NONBANKED { u8 l, d = due-blanks(); if (d == 1) { l = LY_REG; return l > 143 ? l-144 : l+10; } return d && d < 128 ? 0 : 255; }
+/* a clock of screen lines, for differences up to 255 */
+u8 lines(void) NONBANKED { u8 l, f; do { f = blanks(); l = LY_REG; } while (f != blanks()); return (u8)(f*154)+(l > 143 ? l-144 : l+10); }
 u8 big_n, bu_sp;
 static const u8 fx_look[33] = { 0,0,0, T_MUZ,3,2, T_SPARK,3,0, T_GORE0,3,0x21, T_BIT0,3,0x21, T_FLAME1,0,0x80, T_RING,4,2, 0,0,0, 0,0,0, 0,0,0, T_FLAME1,2,0xC0 };
 u8 fx_new(u8 k, u8 x, u8 y, u8 t, u8 a) NONBANKED {

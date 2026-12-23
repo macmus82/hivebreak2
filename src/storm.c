@@ -2,18 +2,19 @@
 #include "hb.h"
 #include "snd.h"
 /* What flies at the marines, and what they get for daring it: near misses, gold, skyfire, storms, captains. */
-u8 charge, gold_n, sky_t, sky_x, sky_y, sh_i, near_t, capt, capt_w; static u8 sky_i, capt_t;
+u8 charge, gold_n, sky_t, sky_x, sky_y, sh_i, near_t, capt, capt_w; static u8 sky_i, capt_t, full;      /* full: no room for another shot in this step */
 storm_t __at(0xC460) sto;
 #define SXH(s) (((u8 *)&(s)->x)[1])
 #define SYH(s) (((u8 *)&(s)->y)[1])
 #define NEAR(a, b, r) ((u8)((a)-(b)+(r)) < (u8)((r) << 1))
 
 void shoot(u8 k, u8 sx, u8 sy, u8 ang, u8 v) BANKED {
-  u8 i; shot *s;
+  u8 i; shot *s; if (full) return;
   for (i = NS; i; i--) {
     if (++sh_i == NS) sh_i = 0; s = sh+sh_i;
     if (!s->k) { s->k = k; s->x = (u16)sx << 8; s->y = (u16)sy << 8; s->vx = mul6(SX(ang), v); s->vy = mul6(SY(ang), v); s->t = 200; return; }
   }
+  full = 1;
 }
 /* the shots round a point turn into gold; r 255: every one there is */
 void gold(u8 x, u8 y, u8 r) BANKED {
@@ -26,11 +27,11 @@ void gold(u8 x, u8 y, u8 r) BANKED {
   }
 }
 FN void gold_step(void) {
-  u8 i = tick & 7, a, b, c, d; shot *s = sh+i; marine *q;
-  gold_n--;
+  u8 i = tick & 7, a, b, c, d, c0, d0; shot *s = sh+i; marine *q;
+  gold_n--; q = pl+lead; c0 = PXH(q); d0 = PYH(q)-8;
   for (; i < NS; i += 8, s += 8) if ((s->k & 4) && s->t < 128) {
-    a = SXH(s); b = SYH(s); q = pl+lead; if (co && (pl[0].act >= A_DOWN || (pl[1].act < A_DOWN && dist8(a, b, PXH(pl+1), PYH(pl+1)) < dist8(a, b, PXH(pl), PYH(pl))))) q = pl+1;
-    c = PXH(q); d = PYH(q)-8;
+    a = SXH(s); b = SYH(s); c = c0; d = d0;
+    if (co) { q = pl+lead; if (pl[0].act >= A_DOWN || (pl[1].act < A_DOWN && dist8(a, b, PXH(pl+1), PYH(pl+1)) < dist8(a, b, PXH(pl), PYH(pl)))) q = pl+1; c = PXH(q); d = PYH(q)-8; }
     if (NEAR(a, c, 12) && NEAR(b, d, 12)) { s->k = 0; gain(2); if (!(tick & 8)) sfx(S_GOLD); continue; }
     if (c > a) { c -= a; s->vx = c > 55 ? 110 : c << 1; } else { c = a-c; s->vx = c > 55 ? -110 : -(i8)(c << 1); }
     if (d > b) { d -= b; s->vy = d > 55 ? 110 : d << 1; } else { d = b-d; s->vy = d > 55 ? -110 : -(i8)(d << 1); }
@@ -47,11 +48,12 @@ FN u8 covered(marine *q, shot *s) {
 void shots_step(void) BANKED {
   u8 i, j, a, b, k; shot *s = sh; marine *q = pl;
   for (i = 0; i != 2; i++, q++) { box[i << 1] = PXH(q); box[(i << 1)+1] = q->act == A_RUN && !q->inv ? PYH(q)-8 : 240; }
-  if (near_t) near_t--; if (gold_n) gold_step();
-  shots_fly(); if (!sh_ev) return;
-  for (i = NS; i; i--, s++) if ((k = s->k) & 0xF0) {
+  if (near_t) near_t--; if (gold_n) gold_step(); full = 0;
+  shots_fly();
+  for (i = 0; i != sh_ev; i++) {
+    a = shl[i]; s = (shot *)(((u16)(a & 1 ? 0xC5 : 0xC4) << 8) | (a & 0xF8)); k = s->k;
     a = SXH(s); b = SYH(s); s->k = k & 15;
-    if (k & 0x80) { s->k = 0; if (k & 2 || !(i & 1)) fx_new(X_SPARK, a, b, 5, 1); }
+    if (k & 0x80) { s->k = 0; if (k & 2 || !((u8)(u16)s & 8)) fx_new(X_SPARK, a, b, 5, 1); }
     else if (k & 0x60) {
       j = k & 0x40 ? 0 : 1; q = pl+j; s->k = 0;
       if (covered(q, s)) { fx_new(X_SPARK, a, b, 5, 0); sfx(S_CLINK); gain(2); } else marine_hurt(j, 1, ang_to(a, b, PXH(q), PYH(q)-8));
@@ -71,7 +73,11 @@ FN void sky_step(void) {
   if (sky_i != 255) { d = ex[sky_i]; if (sky_x+3 < d) sky_x += 3; else if (sky_x > d+3) sky_x -= 3; d = ey[sky_i]; if (sky_y+3 < d) sky_y += 3; else if (sky_y > d+3) sky_y -= 3; }
   else if (sky_t > 24 && !spawn_n) sky_t = 24;
   if (sky_t < 12) return;
-  if (!(sky_t & 7)) { sfx(S_BEAM); quake(3); splat(sky_x, sky_y+4); gold(sky_x, sky_y, 44); fx_new(X_SPARK, sky_x+(vrnd() & 31)-16, sky_y+(vrnd() & 15)-8, 8, 0); }
+  switch (sky_t & 7) {                                       /* one thing at a time; 0 to 3 are for the aliens */
+    case 4: gold(sky_x, sky_y, 44); break;
+    case 5: splat(sky_x, sky_y+4); break;
+    case 7: sfx(S_BEAM); quake(3); fx_new(X_SPARK, sky_x+(vrnd() & 31)-16, sky_y+(vrnd() & 15)-8, 8, 0);
+  }
   if ((i = sky_t & 7) < 4) for (i <<= 2, b = i+4; i != b; i++) if (er[i] && NEAR(ex[i], sky_x, er[i]+16) && NEAR(ey[i], sky_y, er[i]+16)) alien_hit(i, 12, ang_to(sky_x, sky_y, ex[i], ey[i]), H_BLAST | H_ALL);
 }
 
@@ -152,4 +158,4 @@ FN void captain_step(void) {
 }
 
 void storm_step(void) BANKED { if (sky_t) sky_step(); if (capt != 255) captain_step(); }
-void storm_clear(void) BANKED { sto.on = sky_t = gold_n = near_t = capt_w = 0; capt = 255; sh_i = 0; memset(sh, 0, sizeof(shot)*NS); }
+void storm_clear(void) BANKED { sto.on = sky_t = gold_n = near_t = capt_w = full = 0; capt = 255; sh_i = 0; memset(sh, 0, sizeof(shot)*NS); }

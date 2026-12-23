@@ -2,7 +2,7 @@
 once, with the strict watcher on. usage: walk.py easy|hard logs(0-9) out.png [die]"""
 import sys, time
 from bot import *
-t0 = time.time(); hard = sys.argv[1] == 'hard'; nlog = int(sys.argv[2]); die = 'die' in sys.argv; g = GB(dirty=1 if 'dirty' in sys.argv else 0); g.watch(at='_frame'); ims = []; seen = []
+t0 = time.time(); hard = sys.argv[1] == 'hard'; nlog = int(sys.argv[2]); die = 'die' in sys.argv; g = GB(dirty=1 if 'dirty' in sys.argv else 0); g.watch(at='_post'); ims = []; seen = []
 def snap(): ims.append(g.shot())
 def w(n): return g.get(n) | g.get(n, 1) << 8
 g.run(150); snap(); g.tap('s'); g.run(30)

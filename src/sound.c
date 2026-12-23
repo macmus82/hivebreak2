@@ -16,11 +16,7 @@ static const u8 *so; static u8 so_b, s_R, s_n, s_loop, s_i; static u16 s_row, s_
 void tim_isr(void) __naked NONBANKED {
   __asm
     push af
-    push bc
-    push de
     push hl
-    ldh a, (_SVBK_REG + 0)
-    push af
     ld a, (_lk_clock)      ; this console gives the clock for the cable: a byte at every tick, the music at every other
     or a
     jr z, 0$
@@ -34,8 +30,15 @@ void tim_isr(void) __naked NONBANKED {
     ld a, (hl)
     xor a, #1
     ld (hl), a
-    jp nz, 9$
+    jr z, 0$
+    pop hl
+    pop af
+    reti
 0$:
+    push bc
+    push de
+    ldh a, (_SVBK_REG + 0)
+    push af
     ld a, #1
     ldh (_SVBK_REG + 0), a
     ld d, #0
@@ -150,9 +153,9 @@ void tim_isr(void) __naked NONBANKED {
 9$:
     pop af
     ldh (_SVBK_REG + 0), a
-    pop hl
     pop de
     pop bc
+    pop hl
     pop af
     reti
   __endasm;

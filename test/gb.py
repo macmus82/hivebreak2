@@ -66,12 +66,11 @@ class GB:
         if f: s.get(name, 0, f); F, sz = s.S[{'pl': 'marine', 'en': 'alien', 'bu': 'bullet', 'sh': 'shot', 'fx': 'effect', 'it': 'item', 'hp_': 'helper'}[name]]; o, n, _ = F[f]; a += i*sz+o
         else: a += i
         for k in range(n): s.ram[a-0xC000+k] = v >> 8*k & 255
-    def watch(s, hook=None, at='_frame'): s.cb = HOOK(hook or (lambda: None)); q = s.sym[at]; hasattr(L, 'm_tick') and L.m_tick(s.ad('tick')); s.w = L.m_watch(s.m, s.sym['_vbl_tail'] & 0xFFFF, q, s.cb)
+    def watch(s, hook=None, at='_post'): s.cb = HOOK(hook or (lambda: None)); q = s.sym[at]; s.w = L.m_watch(s.m, s.sym['_vbl_tail'] & 0xFFFF, q, s.cb)
     def seen(s): return {n: s.w[i] for i, n in enumerate('tiles palettes sprites pc addr stack wild line perline over frames late copies long torn'.split())}
     def busy(s):
-        """share of a frame each step took: middle, 90 of 100, 99 of 100, worst; and the share that didn't fit"""
-        L.m_hist.restype = C.POINTER(C.c_uint); h = np.array([L.m_hist()[i] for i in range(64)]); c = np.cumsum(h)/max(h.sum(), 1); q = lambda p: round(float(np.searchsorted(c, p)+1)/14, 2)
-        return dict(mid=q(.5), p90=q(.9), p99=q(.99), worst=round((np.nonzero(h)[0].max()+1)/14, 2), late=round(float(h[14:].sum()/h.sum()), 3))
+        """the share of the console's pictures that showed something new since watch()"""
+        f, l = s.w[10], s.w[11]; return dict(drawn=round(f/max(f+l, 1), 3))
     def shot(s, path=None, z=1):
         im = Image.frombytes('RGBA', (160, 144), C.string_at(L.m_px(s.m), 160*144*4)).convert('RGB')
         if z != 1: im = im.resize((160*z, 144*z), 0)

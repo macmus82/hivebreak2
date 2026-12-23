@@ -12,4 +12,4 @@ def spec(x, path, top=5000, w=1200):
     """picture of the sound: time across, pitch up"""
     m = x.mean(1); n = 4096; hop = max(1, (len(m)-n)//w); F = np.array([np.abs(np.fft.rfft(m[i*hop:i*hop+n]*np.hanning(n)))[:int(top*n/RATE)] for i in range(w)]); d = 20*np.log10(F.T[::-1]+1e-3); d = np.clip((d+20)/70, 0, 1)*255; Image.fromarray(d.astype(np.uint8)).save(path)
 if __name__ == '__main__':
-    g = GB(rate=RATE); g.watch(at='_frame'); g.run(60); x = record(g, 900); save(x, os.path.join(ROOT, 'build', 'snd.wav')); spec(x, os.path.join(ROOT, 'build', 'snd.png')); print('peak', np.abs(x).max(), 'rms', np.sqrt((x**2).mean()), g.busy(), g.seen())
+    g = GB(rate=RATE); g.watch(at='_post'); g.run(60); x = record(g, 900); save(x, os.path.join(ROOT, 'build', 'snd.wav')); spec(x, os.path.join(ROOT, 'build', 'snd.png')); print('peak', np.abs(x).max(), 'rms', np.sqrt((x**2).mean()), g.busy(), g.seen())

@@ -5,10 +5,10 @@ import os, sys, time
 os.environ['CORE'] = 'chroma'
 from bot import *
 t0 = time.time(); area, what, N, out = int(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4]; seed = int(sys.argv[5]) if len(sys.argv) > 5 else area
-os.environ['CHROMA_SEED'] = str(seed); g = GB(); g.watch(at='_frame'); ims = []
+os.environ['CHROMA_SEED'] = str(seed); g = GB(); g.watch(at='_post'); ims = []
 while not g.seen()['frames']: old = g.seen(); g.run(1)
 assert not old['tiles']+old['sprites'] and (not old['palettes'] or 0x200 <= old['pc'] < 0x900), old          # the console's own start-up program writes colours while it draws; not ours
-g.watch(at='_frame')
+g.watch(at='_post')
 while g.get('song_now') != 1: g.run(10)
 g.run(20); ims.append(g.shot())
 if area == 1 and what == 'room':                              # a new game from the title, story and all

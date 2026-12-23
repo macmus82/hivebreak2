@@ -1,10 +1,9 @@
 #include "gb.h"
 #include <stdlib.h>
 #include <string.h>
-typedef struct { GB_gameboy_t gb; uint32_t px[160*144], shown[160*144]; int vbl; uint64_t cyc; bool bit; void *partner; int16_t *aud; int an, amax; unsigned nser; uint8_t snap[0x2000]; uint16_t lo, hi; } M;
+typedef struct { GB_gameboy_t gb; uint32_t px[160*144], shown[160*144]; int vbl; uint64_t cyc; bool bit; void *partner; int16_t *aud; int an, amax; unsigned nser; uint16_t lo, hi; } M;
 static uint32_t rgb(GB_gameboy_t *gb, uint8_t r, uint8_t g, uint8_t b) { return r | g << 8 | b << 16 | 0xFF000000u; }
-static void vb(GB_gameboy_t *gb, GB_vblank_type_t t) { M *m = GB_get_user_data(gb); m->vbl++; memcpy(m->shown, m->px, sizeof m->px); if (m->partner && gb->pc >= m->lo && gb->pc < m->hi) { size_t s; uint16_t b; memcpy(m->snap, GB_get_direct_access(gb, GB_DIRECT_ACCESS_RAM, &s, &b), 0x2000); } }
-uint8_t *m_snap(M *m);
+static void vb(GB_gameboy_t *gb, GB_vblank_type_t t) { M *m = GB_get_user_data(gb); m->vbl++; memcpy(m->shown, m->px, sizeof m->px); }
 static void smp(GB_gameboy_t *gb, GB_sample_t *s) { M *m = GB_get_user_data(gb); if (m->aud && m->an < m->amax) { m->aud[m->an*2] = s->left; m->aud[m->an*2+1] = s->right; m->an++; } }
 static void bs(GB_gameboy_t *gb, bool b) { ((M *)GB_get_user_data(gb))->bit = b; }
 static unsigned noise, nr;
@@ -33,7 +32,6 @@ unsigned m_ser(M *m) { return m->nser; }
 int m_rd(M *m, int a) { return GB_safe_read_memory(&m->gb, a); }
 void m_aud(M *m, int16_t *p, int max) { m->aud = p; m->an = 0; m->amax = max; }
 int m_an(M *m) { return m->an; }
-uint8_t *m_snap(M *m) { return m->snap; }
 void m_idle(M *m, int lo, int hi) { m->lo = lo; m->hi = hi; }
 int m_waits(M *m) { return m->gb.pc >= m->lo && m->gb.pc <= m->hi; }
 
@@ -63,11 +61,18 @@ static bool wr(GB_gameboy_t *gb, uint16_t a, uint8_t v) {
 }
 /* changes made by a test, on each machine at the very same step of the game (when it is about to read the pads) */
 typedef struct { M *m; int at, tick, k, n, done; int w[64][2]; } pk_t; static pk_t pk[2];
+/* the memory of two linked machines at the end of every single step: a ring of 64. The game reads the pads between two steps */
+typedef struct { M *m; int at, k; unsigned n; uint8_t t[64], r[64][0x2000]; } st_t; static st_t st[2];
+static void steps(GB_gameboy_t *gb, uint16_t a) { int i; for (i = 0; i < 2; i++) if (st[i].m && a == st[i].at && &st[i].m->gb == gb) { st_t *s = st+i; size_t z; uint16_t b; memcpy(s->r[s->n & 63], GB_get_direct_access(gb, GB_DIRECT_ACCESS_RAM, &z, &b), 0x2000); s->t[s->n & 63] = GB_safe_read_memory(gb, s->k); s->n++; } }
+unsigned m_stepn(int slot) { return st[slot].n; }
+uint8_t *m_stepr(int slot, unsigned n, int *tick) { *tick = st[slot].t[n & 63]; return st[slot].r[n & 63]; }
 static void pokes(GB_gameboy_t *gb, uint16_t a) {
+  steps(gb, a);
   int i, j; for (i = 0; i < 2; i++) if (pk[i].n && a == pk[i].at && &pk[i].m->gb == gb && GB_safe_read_memory(gb, pk[i].k) == pk[i].tick) { size_t z; uint16_t b; uint8_t *r = GB_get_direct_access(gb, GB_DIRECT_ACCESS_RAM, &z, &b); for (j = 0; j < pk[i].n; j++) r[pk[i].w[j][0]-0xC000] = pk[i].w[j][1]; pk[i].n = 0; pk[i].done++; }
 }
 static void exp_(GB_gameboy_t *gb, uint16_t a, uint8_t op) { (void)op; pokes(gb, a); }
 void m_poke(int slot, M *m, int at, int tick_at, int tick, int *w, int n, int own) { pk_t *p = pk+slot; p->m = m; p->at = at; p->k = tick_at; p->tick = tick; memcpy(p->w, w, n*8); p->n = n; if (!own) GB_set_execution_callback(&m->gb, exp_); }
+void m_steps(int slot, M *m, int at, int tick_at) { st[slot].at = at; st[slot].k = tick_at; st[slot].n = 0; st[slot].m = m; GB_set_execution_callback(&m->gb, exp_); }
 int m_poked(int slot) { return !pk[slot].n; }
 static int tk_at; static uint8_t tk_old;
 /* where the game counts its steps */

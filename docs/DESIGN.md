@@ -154,8 +154,22 @@ are safe to touch. All twelve weapons can beat all of them; short-armed ones do 
 | Dropped video writes | about 400 in 70 s | 0 | 0 on SameBoy in every test, 0 on the Chromatic's own core |
 
 **Short of the target:** giants have 20 to 44 steps, not 40 or more each; memory in the cartridge was the limit. In the fullest
-fights up to 2 in 100 steps are not drawn (the game itself never slows down for one player; for two on a cable it runs at
-93 to 99 per cent of full speed, in a storm with the Skyfire on top about 90). Nothing has been tried on a real console or over a real cable yet.
+fights a few steps in a hundred are not drawn, for two on a cable more of them (the next table). Nothing has been tried on a real
+console or over a real cable yet.
+
+**How smooth it is, measured** (`test/pace.py`, 60 rooms and all 20 storms with a bot that fights; share of the console's 60 pictures a second
+that show a new step of the game)
+
+| | Shown | Worst room or storm | Speed of the game |
+|---|---|---|---|
+| Rooms | 99% | 98% | 100% |
+| Storms | 99% | 97% | 100% |
+| Storms with the Skyfire on top | 98% | 96% | 99 to 100% |
+| Two on a cable, all kinds of play (`test/link.py`) | 89 to 97% | | 97 to 100% |
+
+An earlier version of this page said 98 in 100 for everything. That was wrong: the test left out the steps the game itself had decided not to
+draw. Counted properly that version showed 83% in rooms, 84% in storms and 77% under the Skyfire, at 89 to 99% speed. The next
+section says what changed.
 
 **The giants, measured** (`test/area.py`, 16 tries each with the gear a player has by then, first try, bot): wins
 
@@ -193,16 +207,28 @@ figure can have hundreds of pictures. Sprites own the first half of tile memory 
 **The blank does no thinking.** The game writes a list of copies; the interrupt performs it, checking the screen line
 before every piece. What doesn't fit waits for the next frame. A late frame changes nothing on the screen.
 
+**A picture is handed over, not waited for.** When a step is worked out and drawn into work memory, `post()` hands it to the
+interrupt. In a full fight the game then starts on the next step at once and only waits (`settle()`) where it would touch what
+the blank still has to take. So a quick step makes up for a slow one before it, and nobody sees either. In a quiet room it waits for the blank
+first, so that the pads are read as late as possible.
+
+**Every copy knows the last line on which it may begin.** It depends on its length: the copier does 14 tiles a line. Looking at the
+clock and starting are one moment that no other interrupt can split.
+
 **Rooms are pictures.** Tools build each room as a height field, light it with coloured lamps and shadows, and reduce
 it to seven palettes and at most 440 tiles. One room, one bank: tiles, map, colours, light states, walls, broken scenery.
 
 **Bosses are film.** A giant walks along a track; each step is a picture of the boss standing in the lit room.
+17 rows of the map are sent at once, enough for the old place and the new one after a step. After a far jump they aren't: then the
+new place gets them, and what is left of the old picture is cleaned from the room's map one picture earlier. `test/ghosts.py` compares
+every place of the map in video memory with what belongs there, in every picture of a whole fight with each giant and in all 54 rooms.
 
 **Sound.** The wave channel plays bass, and samples at 8192 Hz for drums, roars and the suit's voice. The timer runs at
 256 Hz and also paces the link cable.
 
-**A step that takes too long is not drawn.** When a step needs more than a frame, the next one starts at once instead of
-waiting for the blank, so no time is lost: at most two steps in a row stay unseen. The list of copies waits with it.
+**A step that comes too late is not drawn.** When the game has fallen behind by more than it can make up, a step is worked out but
+not drawn, so no time is lost: at most two steps in a row stay unseen. The list of copies waits with it. `test/pace.py` counts how
+often that happens.
 
 **Memory.** Variables 0xCA00 to 0xCFFF; bank 1 holds the maps, colours, saved game and records; bank 2 the giant's map.
 The build stops when the variables would run into something else.
@@ -213,4 +239,6 @@ any byte leaves the last good one. Three records: the game for one, the game for
 **Link play** is lockstep: both consoles run the same steps from the same pads and the same random numbers. The console
 that gives the clock sends one byte at 512 Hz. Only 33 byte values mean anything, chosen by `tools/link_codes.py` so that
 no single wrong or lost bit turns one into another that would be believed. After a damaged byte the line stays quiet
-until both are at the start of a byte again. Every eight steps the consoles compare a sum of the game.
+until both are at the start of a byte again. Every eight steps the consoles compare a sum of the game. A console that runs almost a frame ahead of
+the other would wait for the other's pads at every step; it lets one frame pass, once, and then neither waits. `test/link.py` compares
+the memory of both after every single step.

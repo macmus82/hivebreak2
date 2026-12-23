@@ -126,19 +126,36 @@ FN void put_in(void) {                                      /* the marines come 
   u8 i; for (i = 0; i != 2; i++) { marine *m = pl+i; if (co && m->act >= A_DOWN) { m->act = A_RUN; if (!m->hp) m->hp = 1; } m->x = (u16)(ent_x[entry]+(co ? i ? 6 : -6 : 0)) << 8; m->y = (u16)ent_y[entry] << 8; m->px = m->py = 0; m->tgt = m->last = 255; m->a_t = m->steer = m->chg = 0; m->inv = 40; if (m->act < A_DOWN) m->act = A_RUN; }
 }
 enum { E_DEAD = 8, E_QUIT };
+#ifdef PROF
+u8 pg[4];                                                    /* for test/prof.py: when step() was over, what drawing should take, what it took, steps held */
+#define PG(i, v) pg[i] = v
+#else
+#define PG(i, v)
+#endif
 FN u8 room_run(void) {
-  u8 g, e, dc = 40, dead = 0, held = 0, hud_w = 0; gt = 0; gst = G_IN; prog = 255; spawn_n = 0;
+  u8 g, e, t, sc = 60, dc = 40, dead = 0, held = 0; static u8 pw; gt = 0; gst = G_IN; prog = 255; spawn_n = 0;
   while (1) {
-    if (bo_on) film_step(); step(); g = spent();
-    /* a crowded step: when the drawing won't fit any more, the last picture stays for one frame more (two at most) and
-       the game keeps its speed */
-    if (held < 2 && g+dc > 144) { held++; skipped++; if (bo_on && film_busy()) { on = 40; frame(); } else half(); }      /* a giant's next pose must take the same number of steps on both consoles */
-    else {
-      held = 0; draw(); e = spent();
-      if (e == 255) { if (dc < 80) dc += 3; } else { if (g) { e -= g; if (e > dc) dc = e; else if (dc) dc--; e += g; } }
-      if (e < 118 || ++hud_w > 10) { hud_w = 0; hud_step(); }
-      frame();
+    /* One step of the game for each frame. While there is time to spare, a step begins at the blank, so that a press is seen
+       as soon as possible. In a crowd (sc: lines a step takes, dc: drawing it) it begins as soon as the last picture is done
+       and only the drawing waits for the blank: what one step leaves over helps the next. When that isn't enough either,
+       the last picture stays for one frame more (two at most) and the game keeps its speed. */
+    if (sc+dc < 96) settle();
+    /* Linked, a step needs what the partner pressed at the last one. The console that is almost a frame ahead of the other waits for that every
+       time and has nothing left for a heavy step: it lets one frame pass, once, and then neither has to wait (pw: lines waited, on average, times 8) */
+    if (lk_on) { t = lines(); pads(); t = lines()-t; pw += t > 60 ? 60 : t; pw -= pw >> 3; if (pw > 180) { pw = 0; due++; } } else pads();
+    tick++; t = lines();
+    if (bo_on) film_step(); step(); g = lines()-t; if (g > sc) sc = g; else if (sc) sc--; PG(3, g);
+    settle(); while ((u8)(due-frames-2) < 100) { __asm__("halt\nnop"); }
+    g = spent(); PG(0, g); PG(1, dc);
+    if (held < 2 && (g == 255 || g+dc > 150)) {
+      held++; skipped++;
+      if (vq_left < 40 || mq_n > 4 || (lk_on && bo_on && film_busy())) { on = 40; post(); }      /* linked: a giant's next pose must take the same number of steps on both consoles */
+    } else {
+      held = 0; if (g == 255) { due = frames+1; g = spent(); }
+      draw(); e = spent(); PG(2, e); if (e == 255) { if (dc < 80) dc += 3; } else { e -= g; dc = (u8)((dc+e+1) >> 1); }
+      hud_step(); post();
     }
+    due++;
     if (++frac_ == 60) { frac_ = 0; secs++; }
     if ((hit[0] | (co ? hit[1] : 0)) & J_START) { if (ui_pause()) return E_QUIT; hud_new = 1; }
     if (hint && !(tick & 127) && !(tick >> 7 & 1)) { hint--; say(co && hint_i == Y_H4 ? Y_CLOSE : hint_i, 170); hint_i++; }

@@ -2,7 +2,7 @@
 from bot import *
 def start(area=1, depth=1, w=(0, 7), hard=0, seed=1, marks=0, rom=ROM, watch=True):
     g = GB(rom, dirty=seed)
-    if watch: g.watch(at='_frame')
+    if watch: g.watch(at='_post')
     g.run(150+seed); d = [0, 0, area, hard, depth, 2, 1, *range(6), *w, 9, 9, 9, 9, 0, *[marks]*12, 0, 0, 255, 15, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     for i, v in enumerate(d): g.set('sv', v, i)
     g.tap('s'); g.run(30); g.tap('a'); m = 0

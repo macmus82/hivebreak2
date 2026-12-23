@@ -109,8 +109,8 @@ after that only what changed is made again.
 | `test/` | A bot that plays the game, and the tests |
 
 `test/all.sh` runs the test set (some minutes): every room, screen and giant on both difficulties, all pairs of walking and shooting directions,
-saves with the power cut at every byte, every weapon, every storm, captain and low wall, two linked consoles with noise on the line, and the cable pulled out on every kind of
-screen. It needs the SameBoy core as a library: `test/sameboy_core/build.sh <SameBoy checkout>`. `test/chroma.sh` repeats every area, every giant and a storm of each
+saves with the power cut at every byte, every weapon, every storm, captain and low wall, every place of the floor in every picture (nothing may stay there that doesn't belong), two linked consoles with noise on the line, the cable pulled out on every kind of
+screen, and how many steps of the game really reach the screen. It needs the SameBoy core as a library: `test/sameboy_core/build.sh <SameBoy checkout>`. `test/chroma.sh` repeats every area, every giant and a storm of each
 on the Chromatic's own core, built with `test/chromatic_core/build.sh`. `test/full.py` plays the whole campaign without any help.
 
 ## Credits

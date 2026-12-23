@@ -34,13 +34,13 @@ extern u8 __at(0xC420) er[16];
 #define C_COVER 128                   /* low enough to shoot over, high enough to duck behind */
 
 /* ---------------------------------------------------------------- video */
-extern volatile u8 ready, frames; extern u8 tick, vq_n, vq_h, vq_left, mq_n, pal_new, hud_new, hud_go, scx, scy, wy, lcdc_v, late;
+extern volatile u8 ready, frames; extern u8 tick, vq_t, vq_e, vq_h, vq_left, mq_n, mq_g, pal_new, hud_new, hud_go, scx, scy, wy, lcdc_v, due;
+void settle(void); void post(void); u8 lines(void);
 #define P_BG 1
 #define P_OB 2
 void vq(u8 bank, u16 src, u16 dst, u8 n);          /* dst: bit 0 set = vram bank 1 */
 void mq(u16 at, u8 t, u8 a);
 void frame(void);                                  /* show what was prepared, wait for the next frame */
-void half(void);                                   /* a step that shows nothing: go on at once if nothing waits to be copied */
 void wait(u8 n);
 void copy_far(u8 bank, const void *src, void *dst, u16 n);
 u8 peek_far(u8 bank, u16 src);
@@ -115,8 +115,8 @@ typedef struct { u8 k; u16 x, y; i8 vx, vy; u8 t, dmg, own, hits, a, last, tile,
 extern bullet __at(0xC600) bu[NB];
 #define NS 40
 enum { SH_NONE, SH_DROP, SH_FIRE, SH_BLUE, SH_GOLD };         /* gold: a shot that was called off; it flies to the marines and charges the skyfire. +8: it has been near a marine */
-typedef struct { u8 k; u16 x, y; i8 vx, vy; u8 t; } shot;
-extern shot __at(0xC480) sh[NS]; extern u8 __at(0xC5C0) box[8];
+typedef struct { u8 k, t; i8 vx; u16 x; i8 vy; u16 y; } shot;          /* in the order in which shots_fly() reads them */
+extern shot __at(0xC480) sh[NS]; extern u8 __at(0xC5C0) box[8]; extern u8 __at(0xC5C8) shl[NS];
 #define NF 14
 enum { X_NONE, X_MUZ, X_SPARK, X_GORE, X_BIT, X_SMOKE, X_RING, X_ZAP, X_BOOM, X_TEXT, X_STEAM };
 typedef struct { u8 k, x, y, t, a, p, q, m; } effect;               /* p: tile, q: attributes, m: how it is drawn (src/fast.c) */
@@ -165,7 +165,7 @@ u8 spent(void); u8 see(u8 x0, u8 y0, u8 x1, u8 y1);                          /* 
 u8 cell_get(u8 n); void cell_free(u8 c, u8 n);
 
 /* ---------------------------------------------------------------- the room */
-extern u8 camx, camy, room_bank, light_now, light_st, light_t, shake, gate, area, hard, slow_t, stop_t, wreck;      /* wreck: the giant is dead and burnt out */
+extern u8 camx, camy, room_bank, light_now, light_want, bo_col, light_st, light_t, shake, gate, area, hard, slow_t, stop_t, wreck;      /* wreck: the giant is dead and burnt out */
 #define MT 0xD000                                          /* the room's map and its colours live in work RAM bank 2, */
 #define MA 0xD380                                          /* where C variables must not be used */
 #define BMT 0xD700                                         /* ... and 17 rows of map with the giant in them */
@@ -173,7 +173,7 @@ extern u8 camx, camy, room_bank, light_now, light_st, light_t, shake, gate, area
 u8 mt_get(u16 at); void mt_set(u16 o, u8 t, u8 a); void wcopy(u16 from, u16 to, u8 n16); void film_lay(void); void film_layr(void); extern u8 arena;
 void room_load(u8 n) BANKED; void room_step(void) BANKED; void gates_set(u8 shut) BANKED; void room_light(u8 st) BANKED; void flash(u8 st, u8 t);
 void prop_hit(u8 c, u8 dmg) BANKED; void splat(u8 x, u8 y) BANKED; void flow_step(void) BANKED;
-extern u8 hitwall, sh_ev, bu_ev, fl_page, fl_go, fl_h, fl_t, rot, shx, shy, shot_look[10]; extern u8 __at(0xDC00) fq[256];
+extern u8 hitwall, sh_ev, bu_ev, fl_page, fl_go, fl_h, fl_t, rot, shx, shy; extern u8 __at(0xFFD0) shot_look[10]; /* FFC0-FFCF: scratch */ extern u8 __at(0xDC00) fq[256];
 #define flow ((u8 *)((u16)(fl_page ^ 1) << 8))             /* the finished map: which way to go from each cell */
 void bullets_fly(void); void shots_fly(void); void alien_go(void *e); void aliens_move(void); void aliens_touch(void); void copy32(const void *from, void *to);
 extern u8 __at(0xC430) et[16];        /* reach of the aliens that bite now */ void flow_run(void); void aliens_draw(void); void bullets_draw(void); void shots_draw(void);

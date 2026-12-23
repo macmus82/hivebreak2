@@ -67,14 +67,29 @@ FN void turn(u8 want, u8 sp) { u8 d = (want-M.gun) & 63; if (!d) return; if (d <
 
 /* ---------------------------------------------------------------- lightning and rails: everything on a line */
 static u8 wire;                                         /* it is the line between the two marines */
+/* is an alien close to the box around the line at all? */
+FN u8 close(u8 xa, u8 ya, u8 xb, u8 yb) {
+  u8 i, r, v, t; if (xa > xb) { t = xa; xa = xb; xb = t; } if (ya > yb) { t = ya; ya = yb; yb = t; }
+  for (i = 0; i != NE; i++) {
+    r = er[i]; if (!r) continue;
+    v = ex[i]; if (v < xa) { if ((u8)(xa-v) >= r) continue; } else if (v > xb && (u8)(v-xb) >= r) continue;
+    v = ey[i]; if (v < ya) { if ((u8)(ya-v) >= r) continue; } else if (v > yb && (u8)(v-yb) >= r) continue;
+    return 1;
+  }
+  return 0;
+}
 FN u8 line(u8 x0, u8 y0, u8 x1, u8 y1, u8 dmg, u8 how, u8 look) {
-  u8 n = dist8(x0, y0, x1, y1), i, c, a = ang_to(x0, y0, x1, y1), hitn = 0, j = 0; i16 X = (i16)x0 << 5, Y = (i16)y0 << 5, dx = ((i16)x1-x0) << 3, dy = ((i16)y1-y0) << 3; u16 seen = 0;
-  if (n > 128) { n = 32; dx >>= 3; dy >>= 3; } else if (n > 64) { n = 16; dx >>= 2; dy >>= 2; } else if (n > 32) { n = 8; dx >>= 1; dy >>= 1; } else n = 4;
+  u8 n = dist8(x0, y0, x1, y1), i, c, a = ang_to(x0, y0, x1, y1), hitn = 0, any = close(x0, y0, x1, y1), k = NF; u16 X = (u16)x0 << 8 | 128, Y = (u16)y0 << 8 | 128, seen = 0; i16 dx = (i16)x1-x0, dy = (i16)y1-y0; effect *f = fx, *g = 0;
+  if (n > 128) { n = 32; dx <<= 3; dy <<= 3; } else if (n > 64) { n = 16; dx <<= 4; dy <<= 4; } else if (n > 32) { n = 8; dx <<= 5; dy <<= 5; } else { n = 4; dx <<= 6; dy <<= 6; }
   while (n--) {
-    X += dx; Y += dy; x0 = X >> 5; y0 = Y >> 5;
-    i = scan(x0, y0); if (i != 255 && !(seen & (1 << i))) { seen |= 1 << i; alien_hit(i, wire ? dmg : cross(i, mi, dmg), a, how); hitn++; }
+    X += dx; Y += dy; x0 = X >> 8; y0 = Y >> 8;
+    if (any) { i = scan(x0, y0); if (i != 255 && !(seen & (1 << i))) { seen |= 1 << i; alien_hit(i, wire ? dmg : cross(i, mi, dmg), a, how); hitn++; } }
     c = (y0+6) & 0xF0 | x0 >> 4; if ((cm[c] & C_PROP) && dmg > 2) prop_hit(c, dmg);
-    if (look && (j++ & 1)) fx_new(X_ZAP, x0, y0, look, a);
+    if (look && !(n & 1)) {
+      while (k && f->k) { f++; k--; }
+      if (!k) { fx_new(X_ZAP, x0, y0, look, a); continue; }
+      if (g) { f->p = g->p; f->q = g->q; f->m = g->m; f->k = X_ZAP; f->x = x0; f->y = y0; f->t = look; f->a = a; } else { fx_new(X_ZAP, x0, y0, look, a); g = f; }
+    }
   }
   return hitn;
 }

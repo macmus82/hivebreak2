@@ -7,7 +7,7 @@
    share, and the first of them; the others are in boss2.c and boss3.c. */
 u8 bo_on, bo_f, bo_x, bo_y, bo_m, bo_sf, bo_sx, bo_sy, bo_sm; i16 bo_hp, bo_max;      /* wanted picture, place (in tiles) and side; the ones on the screen */
 u8 who, b_st, b_i, b_hold, b_t, b_side, b_air, rage, mood, bx, by, px, py, fs, pm[6], bev; marine *prey; u8 __at(0xD000) seqr[64];
-static u8 ph, k, n, nf, nx, ny, nm, sn, buf, r0, head[19], flashing; static u16 fa, pain; u8 storms;
+static u8 ph, k, n, nf, nx, ny, nm, sn, buf, head[19], flashing; static u16 fa, pain; u8 storms, film_r; static u8 ow, oh;
 u8 boss_bar, mk_n, mk_x[6], mk_y[6], mk_t[6]; static u8 mk_k[6];
 typedef struct { u8 b; u16 p; u8 w, h, cx, cy, x0, y0, x1, y1, hp, pain, bite; } giant;      /* bite: parts that don't hurt to touch */
 #define GI(a) ART(FILM_##a), a##_W, a##_H, a##_CX, a##_CY, a##_X0, a##_Y0, a##_X1, a##_Y1
@@ -21,21 +21,29 @@ FN void parts(void) {
   for (i = 0; i != 6; i++, p += 3, e++) if (e->kind == K_GIANT) { w = bo_sm ? (G->w << 3)-p[0] : p[0]; ex[i] = (bo_sx << 3)+w; ey[i] = (bo_sy << 3)+p[1]; w = b_air ? 0 : p[2]; er[i] = w; e->x = (u16)ex[i] << 8; e->y = (u16)ey[i] << 8; et[i] = i == G->bite || st == B_STUN ? 0 : w > 4 ? w-2 : 0; }
 }
 u8 film_busy(void) BANKED { return MOVING ? 1 : 0; }
+u8 bo_col; static u8 sent;                                   /* 1: white, 2: its own colours again (draw() puts them in) */
 void film_step(void) BANKED {
   u8 c;
   if (!fs) {
     if (bo_f == bo_sf && bo_x == bo_sx && bo_y == bo_sy && bo_m == bo_sm) return;
     nf = bo_f; nx = bo_x; ny = bo_y; nm = bo_m; copy_far(G->b, (u8 *)(G->p+((u16)nf << 2)), head, 4); fi_b = head[0]; fa = head[1] | (u16)head[2] << 8; n = head[3]; copy_far(fi_b, (u8 *)(fa+((u16)n << 4)), head, 19);
-    fi_p = fa+((u16)n << 4)+19; k = 0; ph = 0; buf ^= 8; r0 = sn && bo_sy < ny ? bo_sy : ny; if (r0 > 11) r0 = 11; fs = 1;
+    fi_p = fa+((u16)n << 4)+19; k = 0; ph = 0; buf ^= 8; fs = 1; oh = 0;
+    film_r = sn && bo_sy < ny ? bo_sy : ny; if (film_r > 11) film_r = 11;
+    if (sn) {                                                 /* a far jump: 17 rows can't hold the old place and the new one. They go to the new one, and what is left of the old is cleaned by itself */
+      c = (bo_sy > ny ? bo_sy : ny)+G->h;
+      if (c > film_r+17) { if (bo_sy < ny) { film_r = ny > 11 ? 11 : ny; ow = bo_sy; oh = film_r-ow; } else { ow = film_r+17; oh = c-ow; } }
+    }
   }
   if (fs == 1) {
     c = vq_left > 34 ? vq_left-28 : 0; if (c > 46) c = 46; if (c > n-k) c = n-k;
     if (c) { vq(fi_b, fa+((u16)k << 4), (0x9000+((u16)k << 4)) | (buf ? 1 : 0), c); k += c; }
-    if (ph == 0) wcopy(MT+((u16)r0 << 5), BMT, 34); else if (ph == 1) wcopy(MA+((u16)r0 << 5), BMA, 34); else if (ph == 2) { fi_x = nm ? nx+G->w-1 : nx; fi_r = ny-r0; fi_h = G->h; fi_or = buf; if (nm) film_layr(); else film_lay(); }
+    if (ph < 3 && sent) { settle(); sent = 0; }               /* the map of the last pose may still be waiting for its copy */
+    if (ph == 0) wcopy(MT+((u16)film_r << 5), BMT, 34); else if (ph == 1) wcopy(MA+((u16)film_r << 5), BMA, 34); else if (ph == 2) { fi_x = nm ? nx+G->w-1 : nx; fi_r = ny-film_r; fi_h = G->h; fi_or = buf; if (nm) film_layr(); else film_lay(); }
     if (ph < 3) ph++; if (k == n && ph == 3) fs = 2; return;
   }
+  if (oh) { c = oh << 1; if (vq_left < (u8)(c << 1)+6) return; vq(1, MT+((u16)ow << 5), (0x9800+((u16)ow << 5)) | 2, c); vq(1, MA+((u16)ow << 5), (0x9800+((u16)ow << 5)) | 3, c); oh = 0; return; }
   if (vq_left < 74) return;
-  vq(1, BMT, (0x9800+((u16)r0 << 5)) | 2, 34); vq(1, BMA, (0x9800+((u16)r0 << 5)) | 3, 34); bo_sf = nf; bo_sx = nx; bo_sy = ny; bo_sm = nm; sn = n; fs = 0; parts();
+  vq(1, BMT, (0x9800+((u16)film_r << 5)) | 2, 34); vq(1, BMA, (0x9800+((u16)film_r << 5)) | 3, 34); bo_sf = nf; bo_sx = nx; bo_sy = ny; bo_sm = nm; sn = n; fs = 0; sent = 1; parts();
 }
 
 /* ---------------------------------------------------------------- tools for all of them */
@@ -164,8 +172,8 @@ void boss_step(void) BANKED {
   if (flashing) {
     flashing--;
     if (light_now) flashing = 0;                                /* the light has changed and with it every colour */
-    else if (flashing == 8) { copy_far(room_bank, (u8 *)0x6C10, bgp+24, 32); pal_new |= P_BG; }
-    else if (flashing == 6) { copy_far(room_bank, (u8 *)(0x6300+24), bgp+24, 32); pal_new |= P_BG; }
+    else if (flashing == 8) bo_col = 1;
+    else if (flashing == 6) bo_col = 2;
   }
   if (storming()) return;
   if (!who) harrower(); else if (who < 5) giants_a(); else giants_b();

@@ -1,7 +1,7 @@
 #include "hb.h"
 /* The loops that run for every shot, bullet and alien in every frame, in assembly. All in the first bank.
    High memory FFC0-FFCF is their scratch pad. */
-shot __at(0xC480) sh[NS]; u8 __at(0xC5C0) box[8]; bullet __at(0xC600) bu[NB]; alien __at(0xC700) en[NE]; u8 __at(0xDA00) fwa[256]; u8 __at(0xDB00) fwb[256]; u8 __at(0xDC00) fq[256];
+shot __at(0xC480) sh[NS]; u8 __at(0xC5C0) box[8]; u8 __at(0xC5C8) shl[NS]; u8 __at(0xFFD0) shot_look[10]; bullet __at(0xC600) bu[NB]; alien __at(0xC700) en[NE]; u8 __at(0xDA00) fwa[256]; u8 __at(0xDB00) fwb[256]; u8 __at(0xDC00) fq[256];
 u8 __at(0xC430) et[16];
 u8 hitwall, sh_ev, bu_ev, fl_page, fl_go, fl_h, fl_t; u8 rot, shx, shy;
 
@@ -116,56 +116,221 @@ void bullets_fly(void) __naked NONBANKED {
   __endasm;
 }
 
-/* alien shots: 16 in one page and 24 in the next. box: x, y of both marines (y 240: can't be hit). Marks: 0x80 wall, 0x40 / 0x20
-   marine 0 / 1, 0x10 it came near one of them for the first time (0x08 stays on). Gold (4) flies through everything.
-   FFCA: page, FFCB: near, FFCC: kind */
+/* alien shots: 40 of 8 bytes, from C480 to C5BF, read in one go. box: x, y of both marines (y 240: can't be hit). Marks: 0x80 wall, 0x40 / 0x20
+   marine 0 / 1, 0x10 it came near one of them for the first time (0x08 stays on). Gold (4) flies through everything. The marked ones are listed
+   in shl: low byte of the place, bit 0 for the page; sh_ev counts them. A wall is looked for in every second step, unless a marine is near.
+   FFC1, FFC2: x+12 of the marines; FFCB: near */
 void shots_fly(void) __naked NONBANKED {
   __asm
     xor a
     ld (_sh_ev), a
+    ld hl, #0xC5C0
+    ld a, (hl+)
+    add a, #12
+    ldh (0xC1), a
+    inc l
+    ld a, (hl+)
+    add a, #12
+    ld b, a
+    ld a, (hl)
+    cp a, #240
+    jr nz, 9$
+    ld b, #12              ; nobody there: only the edge of the room is looked at twice
+9$:
+    ld a, b
+    ldh (0xC2), a
     ld hl, #0xC480
-    ld b, #16
-    call 1$
-    ld hl, #0xC500
-    ld b, #24
+    ld a, (_tick)
+    rrca
+    jp nc, 11$
 1$:
     ld a, (hl)
     or a
-    jp z, 7$
-    push bc
-    ldh (0xCC), a
-    ld a, h
-    ldh (0xCA), a
-    ld c, l
-    ld a, l
-    add a, #7
-    ld l, a
-    dec (hl)
-    jr nz, 2$
-    ld l, c
-    ld (hl), #0
-    jr 6$
-2$:
-    dec l
-    ld a, (hl-)
-    ld b, a
-    ld a, (hl)
-    ld l, c
+    jr z, 6$
+    ld c, a
     inc l
-    call _adv1
-    ldh (0xC0), a
-    ld a, b
-    call _adv1
+    dec (hl)
+    jr z, 5$
+    inc l
+    ld a, (hl+)
+    swap a
     ld e, a
-    ldh a, (0xCC)
-    bit 2, a
-    jr nz, 6$
+    and a, #0x0F
+    xor a, #0x08
+    sub a, #0x08
+    ld d, a
+    ld a, e
+    and a, #0xF0
+    add a, (hl)
+    ld (hl+), a
+    ld a, (hl)
+    adc a, d
+    ld (hl+), a
+    ld b, a
+    ld a, (hl+)
+    swap a
+    ld e, a
+    and a, #0x0F
+    xor a, #0x08
+    sub a, #0x08
+    ld d, a
+    ld a, e
+    and a, #0xF0
+    add a, (hl)
+    ld (hl+), a
+    ld a, (hl)
+    adc a, d
+    ld (hl+), a
+    ld e, a                ; B, E: where it is now; HL: the next one
+    ldh a, (0xC1)
+    sub a, b
+    cp a, #26
+    jr c, 7$
+    ldh a, (0xC2)
+    sub a, b
+    cp a, #26
+    jr c, 7$
+3$:
+    bit 2, c
+    jr nz, 4$
+    ld a, e
+    add a, #6
+    and a, #0xF0
+    ld e, a
+    ld a, b
+    swap a
+    and a, #0x0F
+    or a, e
+    ld e, a
+    ld d, #0xC3
+    ld a, (de)
+    and a, #2
+    jr z, 4$
+    ld d, #0x80
+    call 20$
+4$:
+    ld a, l
+    cp a, #0xC0
+    jr nz, 11$
+    ld a, h
+    cp a, #0xC5
+    jr nz, 11$
+    ret
+5$:                       ; its time is over
+    dec l
+    ld (hl), #0
+6$:
+    ld a, l
+    add a, #8
+    ld l, a
+    jr nc, 4$
+    inc h
+    jr 4$
+7$:
+    call 21$
+    jr 4$
+11$:
+    ld a, (hl)
+    or a
+    jr z, 16$
+    ld c, a
+    inc l
+    dec (hl)
+    jr z, 15$
+    inc l
+    ld a, (hl+)
+    swap a
+    ld e, a
+    and a, #0x0F
+    xor a, #0x08
+    sub a, #0x08
+    ld d, a
+    ld a, e
+    and a, #0xF0
+    add a, (hl)
+    ld (hl+), a
+    ld a, (hl)
+    adc a, d
+    ld (hl+), a
+    ld b, a
+    ld a, (hl+)
+    swap a
+    ld e, a
+    and a, #0x0F
+    xor a, #0x08
+    sub a, #0x08
+    ld d, a
+    ld a, e
+    and a, #0xF0
+    add a, (hl)
+    ld (hl+), a
+    ld a, (hl)
+    adc a, d
+    ld (hl+), a
+    ld e, a                ; B, E: where it is now; HL: the next one
+    ldh a, (0xC1)
+    sub a, b
+    cp a, #26
+    jr c, 17$
+    ldh a, (0xC2)
+    sub a, b
+    cp a, #26
+    jr c, 17$
+14$:
+    ld a, l
+    cp a, #0xC0
+    jp nz, 1$
+    ld a, h
+    cp a, #0xC5
+    jp nz, 1$
+    ret
+15$:                       ; its time is over
+    dec l
+    ld (hl), #0
+16$:
+    ld a, l
+    add a, #8
+    ld l, a
+    jr nc, 14$
+    inc h
+    jr 14$
+17$:
+    call 21$
+    jr 14$
+20$:                       ; the shot before HL gets the mark D and goes on the list
+    push hl
+    ld a, l
+    sub a, #8
+    ld l, a
+    jr nc, 22$
+    dec h
+22$:
+    ld a, (hl)
+    or a, d
+    ld (hl), a
+    ld a, h
+    and a, #1
+    or a, l
+    ld c, a
+    ld a, (_sh_ev)
+    inc a
+    ld (_sh_ev), a
+    add a, #0xC7
+    ld e, a
+    ld d, #0xC5
+    ld a, c
+    ld (de), a
+    pop hl
+    ret
+21$:                       ; a marine may be near the shot at B, E of kind C
+    bit 2, c
+    ret nz
+    push hl
     ld a, e
     add a, #6
     and a, #0xF0
     ld l, a
-    ldh a, (0xC0)
-    ld b, a
+    ld a, b
     swap a
     and a, #0x0F
     or a, l
@@ -173,48 +338,29 @@ void shots_fly(void) __naked NONBANKED {
     ld h, #0xC3
     ld d, #0x80
     bit 1, (hl)
-    jr nz, 4$
+    jr nz, 24$
     xor a
     ldh (0xCB), a
     ld hl, #0xC5C0
     ld d, #0x40
-    call 8$
-    jr c, 4$
+    call 28$
+    jr c, 24$
     ld l, #0xC2
     ld d, #0x20
-    call 8$
-    jr c, 4$
+    call 28$
+    jr c, 24$
+    pop hl
     ldh a, (0xCB)
     or a
-    jr z, 6$
-    ldh a, (0xCA)
-    ld h, a
-    ld l, c
-    bit 3, (hl)
-    jr nz, 6$
+    ret z
+    bit 3, c
+    ret nz
     ld d, #0x18
-4$:
-    ldh a, (0xCA)
-    ld h, a
-    ld l, c
-    ld a, (hl)
-    or a, d
-    ld (hl), a
-    ld a, #1
-    ld (_sh_ev), a
-6$:
-    ldh a, (0xCA)
-    ld h, a
-    ld l, c
-    pop bc
-7$:
-    ld a, l
-    add a, #8
-    ld l, a
-    dec b
-    jp nz, 1$
-    ret
-8$:                        ; the point B, E and the marine at HL. Carry: hit. FFCB: only near
+    jr 20$
+24$:
+    pop hl
+    jr 20$
+28$:                       ; the point B, E and the marine at HL. Carry: hit. FFCB: only near
     ld a, b
     sub a, (hl)
     add a, #13
@@ -228,25 +374,25 @@ void shots_fly(void) __naked NONBANKED {
     cp a, #28
     ret nc
     ld l, a
-    ldh a, (0xCC)
+    ld a, c
     cp a, #2
     ldh a, (0xCD)
-    jr z, 9$
+    jr z, 29$
     sub a, #10             ; the light on the chest: 6 wide, 8 high
     cp a, #6
-    jr nc, 10$
+    jr nc, 30$
     ld a, l
     sub a, #10
     cp a, #8
     ld l, #0xC0
     ret c
-10$:
+30$:
     ld l, #0xC0
     ld a, #1
     ldh (0xCB), a
     or a
     ret
-9$:                        ; fire on the ground: the whole marine
+29$:                       ; fire on the ground: the whole marine
     sub a, #8
     cp a, #10
     ret nc
@@ -1042,82 +1188,81 @@ void bullets_draw(void) __naked NONBANKED {
 }
 void shots_draw(void) __naked NONBANKED {
   __asm
+    ld a, (_shx)
+    cpl
+    add a, #5
+    ldh (0xC6), a
+    ld a, (_shy)
+    cpl
+    add a, #9
+    ldh (0xC7), a
     ld a, (_on)
     add a, a
     add a, a
     ld e, a
+    cp a, #160
+    ret nc
     ld d, #0xC0
     ld hl, #0xC480
-    ld b, #16
-    call 1$
-    ld hl, #0xC500
-    ld b, #24
-    call 1$
+1$:
+    ld a, (hl)
+    or a
+    jr z, 2$
+    ld c, a
+    ld a, l
+    add a, #4
+    ld l, a
+    ldh a, (0xC6)
+    add a, (hl)
+    cp a, #172
+    jr nc, 2$
+    ld b, a
+    inc l
+    inc l
+    inc l
+    ldh a, (0xC7)
+    add a, (hl)
+    cp a, #160
+    jr nc, 2$
+    ld (de), a
+    inc e
+    ld a, b
+    ld (de), a
+    inc e
+    ld a, c                ; its look: two bytes for each kind in high memory, with what changes from frame to frame put in by draw()
+    and a, #7
+    add a, a
+    add a, #0xD0
+    ld c, a
+    ldh a, (c)
+    ld (de), a
+    inc e
+    inc c
+    ldh a, (c)
+    ld (de), a
+    inc e
+    ld a, e
+    cp a, #160
+    jr nc, 3$
+2$:
+    ld a, l
+    or a, #7
+    ld l, a
+    inc hl
+    ld a, l
+    cp a, #0xC0
+    jr nz, 1$
+    ld a, h
+    cp a, #0xC5
+    jr nz, 1$
+3$:
     ld a, e
     srl a
     srl a
     ld (_on), a
     ret
-1$:
-    ld a, (hl)
-    or a
-    jr z, 3$
-    ld a, e
-    cp a, #160
-    ret nc
-    ld c, l
-    inc l
-    inc l
-    ld a, (_shx)
-    cpl
-    add a, #5
-    add a, (hl)
-    cp a, #172
-    jr nc, 2$
-    ldh (0xC6), a
-    inc l
-    inc l
-    ld a, (_shy)
-    cpl
-    add a, #9
-    add a, (hl)
-    cp a, #160
-    jr nc, 2$
-    ld (de), a
-    inc e
-    ldh a, (0xC6)
-    ld (de), a
-    inc e
-    ld l, c                ; its look: two bytes for each kind, with what changes from frame to frame put in by draw()
-    ld a, (hl)
-    and a, #7
-    add a, a
-    push hl
-    ld hl, #_shot_look
-    add a, l
-    ld l, a
-    jr nc, 4$
-    inc h
-4$:
-    ld a, (hl+)
-    ld (de), a
-    inc e
-    ld a, (hl)
-    ld (de), a
-    inc e
-    pop hl
-2$:
-    ld l, c
-3$:
-    ld a, l
-    add a, #8
-    ld l, a
-    dec b
-    jr nz, 1$
-    ret
   __endasm;
 }
-u8 shot_look[10];
 
 /* ---------------------------------------------------------------- giants: work RAM bank 2 */
 /* copies n16 times 16 bytes inside bank 2 */

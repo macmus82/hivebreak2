@@ -34,8 +34,7 @@ def out_():                                                  # open the way and 
         if a.get('depth') != d: break
     both(120)
 DOWN = [q for i in (0, 1) for q in (('pl', 0, i, 'hp'), ('pl', 3, i, 'act'), ('pl', 95, i, 't'))]
-L.m_poked.argtypes = (C.c_int,); L.m_idle.argtypes = (vp, C.c_int, C.c_int); L.m_snap.restype = u8p; L.m_snap.argtypes = (vp,)
-for g in T: L.m_idle(g.m, g.sym['_frame'] & 0xFFFF, (g.sym['_frame'] & 0xFFFF)+0x74)
+L.m_poked.argtypes = (C.c_int,);
 def alone(t):
     pair(); L.m_cut(a.m, b.m); a.hold(''); b.hold('')
     for g in T: g.run(400)

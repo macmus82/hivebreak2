@@ -2,7 +2,7 @@
 stand and rush: a bot plays, and at the end lies down; the record has to be in the cartridge afterwards."""
 import sys, time
 from bot import *
-t0 = time.time(); what, seed, N, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]; god = 'god' in sys.argv; g = GB(dirty=seed if 'dirty' in sys.argv else 0); g.watch(at='_frame'); ims = []
+t0 = time.time(); what, seed, N, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]; god = 'god' in sys.argv; g = GB(dirty=seed if 'dirty' in sys.argv else 0); g.watch(at='_post'); ims = []
 def w(n): return g.get(n) | g.get(n, 1) << 8
 def snap(): ims.append(g.shot())
 def to(n):                                                    # to the n-th entry of the title

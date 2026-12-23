@@ -6,7 +6,7 @@
 u8 camx, camy, room_bank, light_st, light_t, shake, gate, area, dark, hard, slow_t, stop_t, arena, wreck;
 u8 room_n, room_shut, wave_left, wave_t; u8 spawn_q[16], spawn_n, spawn_t;
 static u8 sqx[8], sqy[8], sq_n;                               /* waiting stains: one is made each frame */
-u8 light_now; static u8 light_c, an_n, an_c, an_p, an_t, pr_n, pr_c[24], pr_h[24], brk[8], brk_n, bolt; static u16 cut_t;
+u8 light_now, light_want; static u8 light_c, an_n, an_c, an_p, an_t, pr_n, pr_c[24], pr_h[24], brk[8], brk_n, bolt; static u16 cut_t;
 u8 weather, sign[NG], sp_x, sp_y, sp_r, got, it_n, gate_open;
 static const u16 hud_pal[4] = { 0x3187, 0x0C62, 0x1E9F, 0x6FBF };
 
@@ -46,7 +46,7 @@ FN void gate_put(u8 g, u8 shut) {
   for (i = 0; i != 8; i++) { put(o+x, s[0], s[1]); s += 2; if (++x == dw_[g]) { x = 0; o += 32; } }
   cm[dc_[g][0]] = cm[dc_[g][1]] = shut ? C_WALK | C_SHOT | C_DOOR : C_DOOR;
 }
-void gates_set(u8 shut) BANKED { u8 g; room_shut = shut; for (g = 0; g != 4; g++) if (gate & (1 << g)) { gate_put(g, shut); frame(); } if (!shut) sfx(S_OPEN); }
+void gates_set(u8 shut) BANKED { u8 g; room_shut = shut; for (g = 0; g != 4; g++) if (gate & (1 << g)) { gate_put(g, shut); on = 40; frame(); } if (!shut) sfx(S_OPEN); }
 
 static u8 sp_i; static u16 sp_o[24];                          /* stains: which place of the map each one took */
 FN void liquid(void) { vq(room_bank, 0x6C40+((u16)an_p << 8), (0x8800+((u16)(an_t & 127) << 4)) | 1, 16); }
@@ -101,6 +101,7 @@ FN void stain(u8 x, u8 y) {
 static u8 fl_was, fl_rest;
 void flow_step(void) BANKED {
   u8 c, *w; marine *q;
+  if (bo_on && !en_n) return;                                /* a giant alone doesn't walk that way */
   if (sto.on && (tick & 1)) return;                          /* in a storm the way may be a little old: the time goes to the shots */
   if (fl_go) { flow_run(); if (!fl_go) { fl_page ^= 1; fl_was = 1; fl_rest = 6; } return; }
   if (fl_rest) { fl_rest--; return; }
@@ -154,5 +155,5 @@ void room_step(void) BANKED {
       case 9: bolt++; st = (bolt & 63) < 6 || ((bolt & 63) > 12 && (bolt & 63) < 17) ? 2 : (bolt & 63) > 40 ? 1 : 0; break;               /* a heart beats somewhere */
     }
   }
-  room_light((opt & O_FLASH) || (st != 3 && st != 4) ? st : 0);
+  light_want = (opt & O_FLASH) || (st != 3 && st != 4) ? st : 0;      /* draw() does it, when the colours may be changed */
 }

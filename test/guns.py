@@ -5,7 +5,7 @@ t0 = time.time(); w, mk, seed, N = map(int, sys.argv[1:5]); area = int(sys.argv[
 NAMES = 'rifle breacher dragon arc longbolt ripsaw swarm frost singularity thresher stickies edge'.split()
 g = GB(); a = g.sym['_dbg_area'] & 0xFFFF
 for _ in range(40): g.ram[a-0xC000] = area; g.run(1)
-g.watch(at='_frame'); b = Bot(g, seed, sty); hurt = 0; hp = None; jam = 0; rooms = 0; d = g.get('depth'); kills = 0
+g.watch(at='_post'); b = Bot(g, seed, sty); hurt = 0; hp = None; jam = 0; rooms = 0; d = g.get('depth'); kills = 0
 for f in range(N):
     for i in (0, 1): g.set('pl', w, i, 'wpn'); g.set('pl', mk, i, 'mk')
     if g.get('wy') != 128: g.run(1); continue

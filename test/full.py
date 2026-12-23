@@ -11,7 +11,7 @@ class B(Bot):
             e = [i for i in w if g.get('sign', i) == I_LOG]; o = [i for i in w if g.get('sign', i) != I_LOG]
             i = (e if logs and e else o or w)[(s.seed+g.get('depth')) % len(e if logs and e else o or w)]; return [(128, 2), (253, 112), (128, 222), (2, 112)][i]
         return super().aims(x, y)
-g = GB(dirty=seed); g.watch(at='_frame'); g.run(150+seed*7); g.tap('s'); g.run(30)
+g = GB(dirty=seed); g.watch(at='_post'); g.run(150+seed*7); g.tap('s'); g.run(30)
 g.tap('a'); g.run(16)
 if hard: g.tap('r'); g.run(10)
 ims = [g.shot()]; D = (0, 0, 0); g.tap('a'); g.run(40); ims.append(g.shot()); b = B(g, seed); T = 0; area = 0; f0 = 0; seen = []; last = 0; deaths = 0; song = 0; stuck = 0; end = 0; row = []

@@ -30,6 +30,31 @@ static const u8 dec[256] = { 255,255,255,255,32,255,255,255,255,255,15,255,255,2
 void sio_isr(void) __naked NONBANKED {
   __asm
     push af
+    ldh a, (_SB_REG + 0)   ; most of the time: nothing new there, and nothing new here
+    cp #0x04
+    jr nz, 1$
+    ld a, (_lk_has)
+    or a
+    jr nz, 1$
+    push hl
+    ld a, (_tq_r)
+    ld hl, #_tq_w
+    cp a, (hl)
+    pop hl
+    jr nz, 1$
+    ld a, #255
+    ld (_lk_sent), a
+    ld a, #0x04
+    ldh (_SB_REG + 0), a
+    ld a, (_lk_clock)
+    or a
+    jr nz, 2$
+    ld a, #0x80
+    ldh (_SC_REG + 0), a
+2$:
+    pop af
+    reti
+1$:
     push bc
     push de
     push hl

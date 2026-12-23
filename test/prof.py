@@ -14,7 +14,7 @@ if __name__ == '__main__':
     for _ in range(n//f):
         g.hold(b.think())
         if g.get('gst') != 1: g.run(2); continue
-        st += L.m_prof2(g.m, None, a.ctypes.data, f, int(over*140448), g.sym['_frame'])
+        st += L.m_prof2(g.m, None, a.ctypes.data, f, int(over*140448), g.sym['_post'])
     s = names(g); at = [x[0] for x in s]; T = {}
     for i in np.nonzero(a)[0]: k = s[bisect.bisect_right(at, i)-1][1]; T[k] = T.get(k, 0)+int(a[i])
     tot = max(st, 1)*1404.48; print(st, 'steps, sum', round(sum(T.values())/tot, 1))
