@@ -151,7 +151,7 @@ useless, so small shots, cold, fire and lightning do more to a giant than their 
 | Songs | 12 | 18 | 19 |
 | Story | 2 endings, few pictures | pictures for every step | 25 pictures, 9 pieces of evidence, 2 endings |
 | Areas and bosses | 7 and 6 | 9 and 9 | 9 and 10 |
-| Campaign, bot on Easy | 20 min | 45 min | 45 to 57 min |
+| Campaign, bot on Easy | 20 min | 45 min | 43 to 57 min |
 | Dropped video writes | about 400 in 70 s | 0 | 0 on SameBoy in every test, 0 on the Chromatic's own core |
 
 **Short of the target:** giants have 20 to 44 steps, not 40 or more each; memory in the cartridge was the limit. In the fullest

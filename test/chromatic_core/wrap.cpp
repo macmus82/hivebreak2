@@ -7,6 +7,8 @@
 double sc_time_stamp() { return 0; }
 #define R(x) m->t->rootp->tb__DOT__e__DOT__u_gb__DOT__##x
 #define T(x) t->rootp->tb__DOT__##x
+/* the line that is really being drawn: early in line 153 the counter already shows 0, as on the real chip, and stays there for almost two lines */
+#define LINE (R(video__DOT__vcnt_reset) ? 153 : (int)R(video__DOT__v_cnt))
 typedef void (*hook_t)(void);
 struct M { VerilatedContext *c; Vgb *t; uint8_t rom[0x800000], ram[0x8000]; int bank, rbank, ramon, mask; uint32_t px[23040], shown[23040]; int n, vbl; long idle; uint8_t wr1, vc; uint8_t vram[0x4000], pal[64]; unsigned w[16]; int at_snd, at_hook; hook_t hook; bool on, strobe, m1; uint16_t pc; int busy; unsigned v_last; uint8_t pend_bank; int full; int lost; };
 static uint32_t ex(int c) { return c << 3 | c >> 2; }
@@ -29,13 +31,13 @@ static inline void clk(M *m) {                                      // one cycle
     if (R(hdma__DOT__hdma_rd) && T(lcdon) && !R(vram_cpu_allow)) { if (!m->lost++) { m->w[14]++; m->w[0]++; m->w[3] = m->pc; m->w[4] = R(hdma__DOT__hdma_target); } } else m->lost = 0;
     uint16_t a = R(cpu_addr); bool s = !R(cpu_wr_n_edge);
     if (s && !m->strobe) {
-      int k = -1; if (a >= 0x8000 && a < 0xA000) k = R(vram_cpu_allow) ? -1 : 0; else if (a == 0xFF69 || a == 0xFF6B) k = R(vram_cpu_allow) ? -1 : 1; else if (a >= 0xFE00 && a < 0xFEA0) k = R(oam_cpu_allow) ? -1 : 2; else if (a == 0xFF55 && T(lcdon) && R(video__DOT__v_cnt) < 144) m->w[12]++;
+      int k = -1; if (a >= 0x8000 && a < 0xA000) k = R(vram_cpu_allow) ? -1 : 0; else if (a == 0xFF69 || a == 0xFF6B) k = R(vram_cpu_allow) ? -1 : 1; else if (a >= 0xFE00 && a < 0xFEA0) k = R(oam_cpu_allow) ? -1 : 2; else if (a == 0xFF55 && T(lcdon) && LINE < 144) m->w[12]++;
       if (k >= 0) { m->w[k]++; m->w[3] = m->pc; m->w[4] = a; }
     }
     m->strobe = s; bool f = !R(cpu_m1_n) && !R(cpu_rd_n);
     if (f && (!m->m1 || a != m->pc)) {
       m->pc = a; if ((a >= 0x8000 && a < 0xFF80)) m->w[6]++;
-      if (a == m->at_snd) { int l = R(video__DOT__v_cnt); if (l < 144) { m->w[13]++; l += 154; } if (l > (int)m->w[7]) m->w[7] = l; }
+      if (a == m->at_snd) { int l = LINE; if (l < 144) { m->w[13]++; l += 154; } if (l > (int)m->w[7]) m->w[7] = l; }
       if (m->at_hook >= 0 && a == (m->at_hook & 0xFFFF) && (a < 0x4000 || m->bank == m->at_hook >> 16)) { m->w[10]++; if (m->busy && m->vbl-m->v_last > 1) m->w[11] += m->vbl-m->v_last-1; m->v_last = m->vbl; m->busy = 1; if (m->hook) m->hook(); }
     }
     m->m1 = f;

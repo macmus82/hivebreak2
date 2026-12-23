@@ -4,7 +4,7 @@ import numpy as np
 from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ROM = os.path.join(ROOT, 'build', 'hivebreak2.gbc')
 CORE = os.environ.get('CORE', 'sameboy')
-if CORE == 'chroma': LIB, BOOT = os.path.join(ROOT, 'build/chromatic/libchroma.dylib'), ''; os.environ.setdefault('CHROMA_DIR', os.path.join(ROOT, 'build/chromatic/v'))
+if CORE == 'chroma': LIB, BOOT = os.environ.get('CHROMA_LIB') or os.path.join(ROOT, 'build/chromatic/libchroma.dylib'), ''; os.environ.setdefault('CHROMA_DIR', os.path.join(ROOT, 'build/chromatic/v'))
 else: LIB, BOOT = os.path.join(ROOT, 'build/sameboy/libsb.dylib'), os.path.join(ROOT, 'build/ext/SameBoy/BootROMs/prebuilt/cgb_boot.bin')
 L = C.CDLL(LIB); vp = C.c_void_p; u8p = C.POINTER(C.c_uint8)
 for n, r, a in (('m_new', vp, (C.c_char_p, C.c_char_p, C.c_int)), ('m_run', None, (vp, C.c_int)), ('m_run2', None, (vp, vp, C.c_int, C.c_int)), ('m_link', None, (vp, vp)), ('m_cut', None, (vp, vp)), ('m_key', None, (vp, C.c_int, C.c_int)), ('m_ram', u8p, (vp,)), ('m_dir', u8p, (vp, C.c_int, C.POINTER(C.c_int))), ('m_px', u8p, (vp,)), ('m_rd', C.c_int, (vp, C.c_int)), ('m_lines', None, (vp,)), ('m_dirty', None, (vp, C.c_uint)), ('m_aud', None, (vp, C.c_void_p, C.c_int)), ('m_an', C.c_int, (vp,))):
