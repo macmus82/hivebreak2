@@ -152,7 +152,7 @@ FN u8 room_run(void) {
   }
 }
 FN void room_show(u8 n) { room_load(n); memcpy(obp, obj_pal, 40); colours(ar[area-1].col); weather = ar[area-1].wea; put_in(); lead = co ? 0 : cur; cam_snap(); pal_new = P_BG | P_OB; }
-/* the point to come back to: on Easy every room, on Hard the start of an area */
+/* the point to come back to: on Easy every room, on Hard the start of an area and the giant's door */
 FN void keep(void) {
   u8 i; sv.area = area; sv.diff = diff; sv.depth = depth; sv.entry = entry; sv.prize = prize; memcpy(sv.order, order, 6); memcpy(sv.marks, marks, 12); sv.cores = cores; sv.owned = owned; sv.logs = logs; sv.secs = secs; sv.kills = kills; sv.deaths = deaths; sv.cur = cur;
   for (i = 0; i != 2; i++) { sv.wpn[i] = pl[i].wpn; sv.hp[i] = pl[i].hp; sv.hpmax[i] = pl[i].hpmax; }
@@ -179,7 +179,7 @@ FN u8 area_run(void) {
     if (depth == ROOMS_N) { g = one(arenas[area-1], area); return g < 4 ? 0 : g; }
     task = plan_[area-1][depth]; if (song_now != ar[area-1].song) song(ar[area-1].song); if (!depth) say(Y_AREA1+area-1, 120);
     g = one(area_rooms[area-1][order[depth]], 0); if (g > 3) return g;
-    depth++; if (!diff) keep();
+    depth++; if (!diff || depth == ROOMS_N) keep();
   }
 }
 FN void campaign(u8 again) {

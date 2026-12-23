@@ -2,10 +2,10 @@
 import os, sys, textwrap
 from multiprocessing import Pool
 import numpy as np
-import quant, story, arms, logs
+import quant, story, arms, faces, logs
 from gen_ui import F57
 from pack import cached, GEN
-SRC = ['story.py', 'scenes.py', 'logs.py', 'arms.py', 'quant.py', 'rt.py', 'gen_story.py']
+SRC = ['story.py', 'scenes.py', 'logs.py', 'arms.py', 'faces.py', 'quant.py', 'rt.py', 'gen_story.py']
 F57 = dict(F57); F57.update(dict(a='2054545478', b='7F48444438', c='3844444420', d='384444487F', e='3854545418', f='087E090102', g='0C5252523E', h='7F08040478', i='00447D4000', j='2040443D00', k='7F10284400', l='00417F4000', m='7C04180478', n='7C08040478', o='3844444438', p='7C14141408', q='081414187C', r='7C08040408', s='4854545420', t='043F444020', u='3C4040207C', v='1C2040201C', w='3C4030403C', x='4428102844', y='0C5050503C', z='4464544C44'))
 F57[';'] = '0056360000'; F57['&'] = '3649552250'; F57['#'] = '147F147F14'
 PICT = {'{': ['........', '....22..', '...222..', '..2222..', '.22222..', '..2222..', '...222..', '....22..'], '}': ['........', '..22....', '..222...', '..2222..', '..22222.', '..2222..', '..222...', '..22....'], '|': ['........', '.222222.', '.233332.', '.233322.', '.233222.', '.222222.', '........', '........'], '~': ['........', '.222222.', '.2....2.', '.2....2.', '.2....2.', '.222222.', '........', '........'],
@@ -35,10 +35,13 @@ def pic(n):
     a, w = (story.PICS | logs.PICS)[n](); h = a.shape[0]//8; q = best(a, 7 if n == 'title' else 6, 328 if h == 18 else 240, .3, w, 6 if n == 'title' else 3); M = np.zeros((18, 32), np.uint8); A = np.full((18, 32), 0x0F, np.uint8); k = q['map'].reshape(h, 20)
     M[:h, :20] = (128+k) & 255; A[:h, :20] = q['own'].reshape(h, 20) | (k > 255) << 3 | q['fx'].reshape(h, 20) << 5 | q['fy'].reshape(h, 20) << 6; P = np.zeros((7, 4, 3)); P[:len(q['pal'])] = q['pal']
     return bytes([len(q['tiles']) & 255, len(q['tiles']) >> 8])+bytes(6)+quant.word(P).astype('<u2').tobytes()+M.tobytes()+A.tobytes()+quant.enc(q['tiles']), q['rgb']
+TXT0 = np.array([0x0C41 & 31, 0x0C41 >> 5 & 31, 0x0C41 >> 10])/31      # the ground of the screens with words (txt_pal in src/ui.c)
 def small(i):
-    """weapons 0-11 (8 x 3 tiles, two palettes), then the faces (5 x 5: one palette, two): palettes, a colour for each tile, tiles"""
-    a = arms.arm(i) if i < 12 else arms.bust(('cole', 'mara')[i-12]); n = 1 if i == 12 else 2; bg = arms.c255(arms.BG); PAL = best(a, n, 99, 0)['pal'].copy(); T = quant.split(a)
-    for p in range(n): PAL[p][0] = bg                       # the ground is the same everywhere
+    """weapons 0-11 (8 x 3 tiles, two palettes), then the faces (5 x 5; Cole's second palette is Mara's first): palettes, a colour for each tile, tiles"""
+    if i > 11:
+        w = ('cole', 'mara')[i-12]; P, own, idx, _ = faces.face(w); P = np.concatenate([np.repeat(TXT0[None, None], 2, 0), P], 1); return quant.word(P).astype('<u2').tobytes()+bytes(own.astype(np.uint8).tolist())+bytes(-(16+len(own)) % 16)+quant.enc(idx), faces.shown(w, TXT0)
+    a = arms.arm(i); n = 2; bg = arms.c255(arms.BG); PAL = best(a, n, 99, 0)['pal'].copy(); T = quant.split(a)
+    for p in range(n): PAL[p][0] = TXT0                       # the ground is the same everywhere
     own = np.stack([(((T@quant.W)[:, :, None]-PAL[p]@quant.W)**2).sum(-1).min(-1).sum(-1) for p in range(n)], 1).argmin(1); idx = quant.indices(T, PAL, own, 0.); P = np.zeros((2, 4, 3)); P[:n] = PAL
     return quant.word(P).astype('<u2').tobytes()+bytes(own.astype(np.uint8).tolist())+bytes(-(16+len(own)) % 16)+quant.enc(idx), quant.join(np.take_along_axis(PAL[own], idx[..., None], 1), a.shape[1]//8)
 

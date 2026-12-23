@@ -146,7 +146,7 @@ FN void small_(u8 n, u8 x, u8 y, u8 w, u8 h, u8 pal, u16 dst) {      /* a little
 FN void gun_(u8 i) {
   u8 w = pl[i].wpn, y = i ? 8 : 2, m = marks[w], k; small_(w, 7, y, 8, 3, i ? 5 : 3, i ? 0x8CA0 : 0x8B20);
   for (k = 6; k != 20; k++) { put(k, y+3, ' ', TXT); put(k, y+4, ' ', TXT); } bold(7, y+3, arm_n[w], TXT); for (k = 0; k != 3; k++) put(17+k, y+1, k <= m ? '|' : '~', TXT);
-  if (m < 2) { print(7, y+4, "A: better  `", TXT); num(18, y+4, mk_cost[m], TXT); } else print(7, y+4, "The best it gets", TXT);
+  if (m < 2) { print(7, y+4, "A: better  `", TXT); num(18, y+4, mk_cost[m], TXT); } else print(7, y+4, "Best it gets", TXT);
 }
 FN void hold_(void) { u8 i; for (i = 0; i != 2; i++) { u8 y = i ? 8 : 2, n = len(arm_n[pl[i].wpn]); put(6, y+3, i == sel ? '{' : ' ', TXT); if (7+n < 20) put(7+n, y+3, i == sel ? '}' : ' ', TXT); } clear(14, 3); if (sel < 2) print(0, 14, arm_t[pl[sel].wpn], TXT); else print(3, 15, "Ready to move out", TXT); choice(sel == 2 ? "MOVE OUT" : "MOVE OUT", 17); if (sel != 2) { put(4, 17, ' ', TXT); put(15, 17, ' ', TXT); } }
 FN void bank_(void) { print(15, 0, "     ", TXT); put(15, 0, '`', TXT); num(16, 0, cores, TXT); }
@@ -185,9 +185,10 @@ out:
 }
 
 /* ---------------------------------------------------------------- when it is over */
+FN const char *again_(void) { return !diff ? "in the same room" : depth > 5 ? "at the giant's door" : "the area from start"; }
 u8 ui_over(void) BANKED {                                     /* 1: again */
-  u8 i = 0; picture(PIC_OVER); song(M_OVER); clear(12, 6); bold(5, 13, "BOTH DOWN", TXT); choice("TRY AGAIN", 15); under(diff ? "the area from start" : "in the same room", 16); lit_();
-  while (1) { tick_(); if (KEYS & (J_LEFT | J_RIGHT)) { i ^= 1; sfx(S_MOVE); choice(i ? "GIVE UP" : "TRY AGAIN", 15); under(i ? "the game is saved" : diff ? "the area from start" : "in the same room", 16); } if (KEYS & OKAY) break; }
+  u8 i = 0; picture(PIC_OVER); song(M_OVER); clear(12, 6); bold(5, 13, "BOTH DOWN", TXT); choice("TRY AGAIN", 15); under(again_(), 16); lit_();
+  while (1) { tick_(); if (KEYS & (J_LEFT | J_RIGHT)) { i ^= 1; sfx(S_MOVE); choice(i ? "GIVE UP" : "TRY AGAIN", 15); under(i ? "the game is saved" : again_(), 16); } if (KEYS & OKAY) break; }
   sfx(S_OK); dark_(); song(0); return !i;
 }
 /* what it came to: mode 0 campaign, 1 last stand, 2 boss rush */

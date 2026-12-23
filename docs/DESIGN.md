@@ -77,7 +77,8 @@ Freeze with Mara, tag, charge with Cole. That is a combo nobody has to read abou
 
 Nine areas, each six rooms and a giant. After every room the ways out show what waits behind them (weapon, cores, health,
 evidence), and the player picks. A room asks for one of five things: clear it, hold out, destroy the nests, stand in the
-ring until the link is made, or beat the strong ones. After a defeat the same room starts again on Easy, the area on Hard,
+ring until the link is made, or beat the strong ones. After a defeat the same room starts again on Easy, the area on Hard
+(a giant's door is a place to come back to on both),
 and before a second try at a giant the armoury opens, so nobody is stuck with the wrong guns.
 
 | | Area | What is special | Aliens that belong there | Giant |

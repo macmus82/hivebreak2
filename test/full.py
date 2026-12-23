@@ -14,7 +14,7 @@ class B(Bot):
 g = GB(dirty=seed); g.watch(at='_frame'); g.run(150+seed*7); g.tap('s'); g.run(30)
 g.tap('a'); g.run(16)
 if hard: g.tap('r'); g.run(10)
-ims = [g.shot()]; g.tap('a'); g.run(40); ims.append(g.shot()); b = B(g, seed); T = 0; area = 0; f0 = 0; seen = []; last = 0; deaths = 0; song = 0; stuck = 0; end = 0; row = []
+ims = [g.shot()]; D = (0, 0, 0); g.tap('a'); g.run(40); ims.append(g.shot()); b = B(g, seed); T = 0; area = 0; f0 = 0; seen = []; last = 0; deaths = 0; song = 0; stuck = 0; end = 0; row = []
 while T < MAX:
     s = g.get('song_now')
     if g.get('wy') == 128:
@@ -27,12 +27,13 @@ while T < MAX:
         continue
     if s == 15 and song != 15:                                   # the armoury: spend the cores, take other guns now and then
         g.run(50)
+        if g.get('area') != area and W('logs') >> (g.get('area')-2) & 1: g.tap('s'); g.run(80)      # the evidence comes first
         for i in (0, 1):
             for _ in range(r.randrange(4)): g.tap('r'); g.run(14)
             g.tap('a'); g.run(10); g.tap('a'); g.run(10); g.tap('d'); g.run(10)
         ims.append(g.shot()); g.tap('s'); g.run(40); song = 15; continue
-    if area == 9 and s == 2 and end == 0 and g.get('depth') >= 6: end = T; row.append(f'9: {(T-f0)/3600:.1f} min, {g.get("deaths")-deaths} defeats')
+    if g.get('area') == 10 and not end: end = T; row.append(f'9: {(T-f0)/3600:.1f} min, {g.get("deaths")-deaths} defeats'); D = g.get('deaths'), bin(W('logs')).count('1'), g.get('secs') | g.get('secs', 1) << 8
     if end and s == 1: break
     if end and T > end+60 and len(ims) < 60: ims.append(g.shot())
-    g.tap('a'); g.run(40 if end else 12); T += 46 if end else 18
-print(f"{sys.argv[2]} {sys.argv[3]} seed {seed}: {'reached the ending' if end and g.get('song_now') == 1 else 'did not finish'}, {T/3600:.0f} min, defeats {g.get('deaths')}, logs {bin(W('logs')).count('1')} | "+'; '.join(row), {k: v for k, v in g.seen().items() if k in ('tiles', 'palettes', 'sprites', 'wild', 'frames', 'late', 'stack')}, round(time.time()-t0), 's'); ims.append(g.shot()); sheet(ims, 8, out, 1)
+    g.tap('s' if s == 15 else 'a'); g.run(40 if end else 12); T += 46 if end else 18
+print(f"{sys.argv[2]} {sys.argv[3]} seed {seed}: {'reached the ending' if end and g.get('song_now') == 1 else 'did not finish'}, {T/3600:.0f} min, defeats {D[0]}, logs {D[1]}, clock {D[2]//60} min | "+'; '.join(row), {k: v for k, v in g.seen().items() if k in ('tiles', 'palettes', 'sprites', 'wild', 'frames', 'late', 'stack')}, round(time.time()-t0), 's'); ims.append(g.shot()); sheet(ims, 8, out, 1)

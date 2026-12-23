@@ -45,7 +45,7 @@ had woken the hive on purpose. So Halden shot their ship down over its own city.
 - 21 kinds of aliens and machines, and ten giants up to the full width of the screen.
 - Twelve weapons that you keep, each with three marks, paid for with hive cores in the armoury between areas.
 - Nine pieces of evidence. Find them all for the other ending.
-- About 50 minutes for a bot on Easy. Hard has more aliens, less mercy, and starts the area again.
+- About 50 minutes for a bot on Easy. Hard has more aliens, less mercy, and starts the area again (but never the way to a giant twice).
 - **Last Stand** (rooms without end) and **Boss Rush** (ten giants on the clock), with records.
 - The game saves after every room, and survives being switched off in the middle of a save.
 

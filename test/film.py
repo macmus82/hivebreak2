@@ -33,6 +33,6 @@ def care(g):
     for i in (0, 1): g.set('pl', max(3, g.get('pl', i, 'hp')), i, 'hp')
 if __name__ == '__main__':
     from multiprocessing import Pool
-    with tempfile.TemporaryDirectory() as T, Pool(5) as p:
+    with tempfile.TemporaryDirectory() as T, Pool(int(os.environ.get('J', 5))) as p:
         L_ = p.starmap(film, [(c, f'{T}/c{i}') for i, c in enumerate(sys.argv[2:])], 1); open(T+'/l.txt', 'w').write(''.join(f"file '{q}'\n" for q in L_))
         subprocess.check_call(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', T+'/l.txt', '-c', 'copy', '-movflags', '+faststart', sys.argv[1]])
