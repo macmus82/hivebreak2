@@ -2,7 +2,7 @@
 /* screens and the cartridge's memory (src/ui.c) */
 typedef struct { u8 magic, seq, area, diff, depth, entry, prize, order[6], wpn[2], hp[2], hpmax[2], cur, marks[12]; u16 cores, owned, logs, secs, kills; u8 deaths, sum[2]; } save_t;
 typedef struct { u8 magic, seq, opt, ends; u16 stand[2], rush[2]; u8 sum[2]; } rec_t;
-extern save_t sv; extern rec_t rec; extern u8 opt;
+extern save_t __at(0xD600) sv; extern rec_t __at(0xD680) rec; extern u8 opt;
 #define O_SHAKE 1
 #define O_FLASH 2
 #define O_MUSIC 4

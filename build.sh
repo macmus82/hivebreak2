@@ -12,5 +12,7 @@ for f in src/*.c build/gen/*.c; do o=$O/$(basename "${f%.c}").o
   if [ ! -f "$o" ] || [ "$f" -nt "$o" ] || [ src/hb.h -nt "$o" ] || [ src/snd.h -nt "$o" ]; then $LCC $CF -c -o "$o" "$f" & pids+=($!); fi; done
 for p in "${pids[@]}"; do wait $p || exit 1; done
 $LCC -Wl-m -Wl-j -Wm-yt0x1B -Wm-yo32 -Wm-ya1 -Wm-yC -Wm-yS -Wm-yn"HIVEBREAK2" -Wl-b_DATA=0xca00 -Wl-g.STACK=0xca00 -o build/code.gbc $O/*.o
+# C's variables must end before 0xD000: from there on it is the giants' and the screens' memory
+awk '$2=="s__HEAP" && $3 > "0xCFFF" { print "error: variables run over: " $3; exit 1 }' build/code.noi
 $PY tools/pack.py build/code.gbc build/hivebreak2.gbc
 if [ "$1" = release ]; then cp build/hivebreak2.gbc dist/Hivebreak2.gbc; fi

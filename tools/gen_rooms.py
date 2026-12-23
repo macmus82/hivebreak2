@@ -133,6 +133,9 @@ def build(pk, names=None):
             for s in range(8): b[0x2300+s*64+24:0x2300+s*64+56] = quant.word(P[s]).astype('<u2').tobytes()
             F = P[0].copy(); keep = (np.abs(F[:, :, None]-np.array(R.ARENA[n]['col'])[None, None]/255).max(-1) < .07).any(-1) | (F.max(-1) < .2)      # the ground stays as it is
             b[0x2C10:0x2C30] = quant.word(np.where(keep[..., None], F, F*.4+np.array((1, .83, .70))*.6)).astype('<u2').tobytes()          # when it is hit
+            assert not any(b[0x3100:0x3200]), n
+            for s in range(8):                       # burnt out, in every light
+                q = P[s]; g = (q*np.array((.3, .5, .2))).sum(-1, keepdims=True); b[0x3100+s*32:0x3120+s*32] = quant.word(np.clip(np.where(keep[..., None], q, g*np.array((.36, .33, .34))+q*.06), 0, 1)).astype('<u2').tobytes()
             out[n] = (bytes(b), out[n][1])
     for a, l in R.plans.AREA.items(): pk.define(f'ROOMS_{a}', '{'+','.join(str(names.index(n)) for n in l)+'}')
     for i, n in enumerate(names): pk.define('ROOM_'+n.upper(), i); rows.append(pk.add('_room_'+n, out[n][0], 0x4000))

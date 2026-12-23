@@ -3,10 +3,12 @@ import math, random
 from gb import *
 DIR = {(0, 1): 'd', (-1, 1): 'dl', (-1, 0): 'l', (-1, -1): 'ul', (0, -1): 'u', (1, -1): 'ur', (1, 0): 'r', (1, 1): 'dr'}
 
+REACH = [130, 52, 46, 70, 150, 110, 130, 46, 90, 130, 70, 44]       # how near each weapon wants to be
+
 
 class Bot:
     """style: 'good' bursts, dodges and flanks; 'hold' only holds fire and stands; 'run' holds fire and runs about"""
-    def __init__(s, g, seed=1, style='good', pad=0): s.g = g; s.seed = seed; s.r = random.Random(seed); s.style = style; s.t = 0; s.dir = (0, 0); s.hold = 0; s.busy = 0; s.keys = ''; s.pad = pad; s.stuck = 0; s.old = (0, 0); s.goal = None; s.quiet = s.sum = 0
+    def __init__(s, g, seed=1, style='good', pad=0): s.g = g; s.seed = seed; s.r = random.Random(seed); s.style = style; s.t = 0; s.dir = (0, 0); s.hold = 0; s.busy = 0; s.keys = ''; s.pad = pad; s.stuck = 0; s.old = (0, 0); s.goal = None; s.quiet = s.sum = 0; s.reach = 140; s.w = 0
     def me(s): return s.g.get('cur')
     def aliens(s): return [(i, s.g.get('ex', i), s.g.get('ey', i)) for i in range(16) if s.g.get('er', i)]
     def solid(s, x, y): return any(s.g.get('cm', (int(b) & 0xF0) | int(a) >> 4) & 5 for a in (x-6, x+5) for b in (y-4, y+3)) if 2 < x < 254 and 2 < y < 222 else True
@@ -34,10 +36,22 @@ class Bot:
         if w: return [(128, 2), (253, 112), (128, 222), (2, 112)][w[(s.seed+g.get('depth')) % len(w)]]
         A = s.aliens(); h = sum(max(g.get('en', i, 'hp'), 0) for i, _, _ in A); s.quiet = 0 if h < s.sum else s.quiet+1; s.sum = h
         N = [a for a in A if g.get('en', a[0], 'kind') == 21] or A
-        if A and (s.quiet > 12 or N is not A): a = min(N, key=lambda a: math.hypot(a[1]-x, a[2]-y)); return (a[1], a[2]+4) if math.hypot(a[1]-x, a[2]-y) > 40 else None
+        if A and (s.quiet > 12 or N is not A or min(math.hypot(a[1]-x, a[2]-y) for a in A) > s.reach): a = min(N, key=lambda a: math.hypot(a[1]-x, a[2]-y)); return (a[1], a[2]+4) if math.hypot(a[1]-x, a[2]-y) > min(40, s.reach) else None
         return None
+    def trigger(s, g, i, cool):
+        """how each weapon wants to be used"""
+        w = g.get('pl', i, 'wpn'); near = min((math.hypot(ax-(g.get('pl', i, 'x') >> 8), ay-(g.get('pl', i, 'y') >> 8)+6) for _, ax, ay in s.aliens()), default=99)
+        if w == 4: return g.get('pl', i, 'chg') < 45 or s.t % 50 < 2 and False            # charge, let go
+        if w == 6: s.w = (s.w+1) % 44; return s.w > 14                                    # sweep, let go
+        if w == 8: s.w = (s.w+1) % 52; return s.w in (1, 2, 3) or s.w in (36, 37, 38)      # throw, burst
+        if w == 10: s.w = (s.w+1) % 64; return s.w < 44                                   # stick some, blow them
+        if w == 3: s.w = (s.w+1) % 100; return s.w > 3 and cool                            # a new rod now and then
+        if w == 11: s.w = (s.w+1) % 30; return s.w < 3 and near < 60
+        if w in (1, 2, 7): return cool and near < s.reach+14
+        return cool
     def think(s):
         g = s.g; s.t += 1; i = s.me(); x, y = g.get('pl', i, 'x') >> 8, g.get('pl', i, 'y') >> 8; A = s.aliens()
+        s.reach = REACH[g.get('pl', i, 'wpn')]
         if s.style == 'hold': return 'b'
         if s.t % 4 == 1 or not s.keys:
             best = None; go = s.aims(x, y); go = go and s.path(x, y, *go)
@@ -47,12 +61,12 @@ class Bot:
                 n = math.hypot(*d) or 1; q = 0; nx, ny = x, y
                 for st in (8, 18, 30):
                     px, py = x+d[0]/n*st, y+d[1]/n*st
-                    if s.solid(px, py): q += 60/st*4; break
+                    if s.solid(px, py): q += {8: 30, 18: 6, 30: 1.5}[st]; break
                     nx, ny = px, py
                     for _, ax, ay in A: e = math.hypot(ax-px, ay-py+6); q += 900/(e*e+60)*(2.2 if e < 26 else 1)
                     for sx, sy, vx, vy in S: t = st/1.3; e = math.hypot(sx+vx*t-px, sy+vy*t-py+8); q += 260/(e*e+20)
                 q += .012*math.hypot(nx-128, ny-112)+(.25 if d != s.dir else 0)+s.r.random()*.1
-                if go: q -= (.22 if s.g.get('sp_r') else .07 if A else .3)*((nx-x)*go[0]+(ny-y)*go[1])
+                if go: q -= (.22 if s.g.get('sp_r') else .07+min(s.quiet, 200)*.002 if A else .3)*((nx-x)*go[0]+(ny-y)*go[1])
                 for k in range(6):
                     if g.get('it', k, 'k'): q += .012*math.hypot(nx-g.get('it', k, 'x'), ny-g.get('it', k, 'y'))
                 if best is None or q < best[0]: best = (q, d)
@@ -66,7 +80,7 @@ class Bot:
             if s.hold > 0: s.hold -= 1
             elif s.hold < 0: s.hold += 1
             if s.hold == 0: s.hold = 34 if heat < 120 else -30
-            if A and s.hold > 0: k += 'b'
+            if A and s.trigger(g, i, s.hold > 0): k += 'b'
             if g.get('pl', i, 'hp') < 3 and g.get('pl', i ^ 1, 'hp') > g.get('pl', i, 'hp') and s.t % 40 == 0: k += 'e'
         else: k += 'b' if A else ''
         return k

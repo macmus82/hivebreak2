@@ -88,7 +88,7 @@ void finish(void) BANKED {
   if (roll() != 2) return;
   sfx(S_BIGBOOM); quake(30); flash(3, 10); for (i = 0; i != 6; i++) { en[i].kind = 0; er[i] = et[i] = 0; }
   if (who == 8) { room_alt(); boss_start(9); for (i = 0; i != 2; i++) { it[i].k = I_MED; it[i].x = 100+(i << 6); it[i].y = 180; it[i].t = 255; it[i].a = 0; } return; }      /* something steps out of the wreck */
-  st = B_GONE; boss_bar = 0; hud_new = 1; bo_on = 0; say(Y_BOSS1+(who == 9 ? 8 : who), 200);
+  wreck = 1; light_now = 255; st = B_GONE; boss_bar = 0; hud_new = 1; bo_on = 0; say(Y_BOSS1+(who == 9 ? 8 : who), 200);
 }
 #define t b_t
 

@@ -146,7 +146,7 @@ u8 spent(void); u8 see(u8 x0, u8 y0, u8 x1, u8 y1);                          /* 
 u8 cell_get(u8 n); void cell_free(u8 c, u8 n);
 
 /* ---------------------------------------------------------------- the room */
-extern u8 camx, camy, room_bank, light_now, light_st, light_t, shake, gate, area, hard, slow_t, stop_t;
+extern u8 camx, camy, room_bank, light_now, light_st, light_t, shake, gate, area, hard, slow_t, stop_t, wreck;      /* wreck: the giant is dead and burnt out */
 #define MT 0xD000                                          /* the room's map and its colours live in work RAM bank 2, */
 #define MA 0xD380                                          /* where C variables must not be used */
 #define BMT 0xD700                                         /* ... and 17 rows of map with the giant in them */

@@ -6,7 +6,7 @@
 /* Title, story, armoury, the ends, and the cartridge's memory. Every screen is put together in the dark or in work RAM
    and arrives in one piece. */
 u8 __at(0xD100) tm_[576]; u8 __at(0xD340) ta_[576];          /* the words of the screen: letters and their colours, 18 rows of 32 */
-static u16 want[64]; static u8 dirty_[18], black;
+u16 __at(0xD580) want[64]; static u8 dirty_[18], black;
 #define TXT 0x0F                                          /* colours 7, letters live in the second bank */
 #define TX(p) (8 | (p))
 
@@ -57,7 +57,7 @@ void ui_story(u8 a, u8 b) BANKED { u8 i; for (; a <= b; a++) { picture(a+1); lit
 
 /* ---------------------------------------------------------------- the cartridge's memory. Two places take turns: the newest one that adds up counts, so
    the power can go at any moment and at most the last room is lost */
-save_t sv; rec_t rec; u8 opt;
+save_t __at(0xD600) sv; rec_t __at(0xD680) rec; u8 opt;
 #define SLOT(i) ((u8 *)(0xA000+((u16)(i) << 8)))
 FN u16 sum(const u8 *p, u8 n) { u8 a = 0x5A, b = 0xC3; while (n) { a += *p++; b += a; b = b << 1 | b >> 7; n--; } return a | (u16)b << 8; }
 static u8 seq_[2], at_[2];
@@ -158,7 +158,7 @@ void ui_result(u8 mode, u16 n) BANKED {
   u8 best = 0; plain(); song(mode ? M_CLEAR : M_STORY); bold(mode ? 5 : 3, 1, mode == 1 ? "LAST STAND" : mode ? "BOSS RUSH" : "PORT MERIDIAN", TXT); print(3, 3, diff ? "on Hard" : "on Easy", TXT);
   print(3, 6, "Time", TXT); clock_(12, 6, secs, TXT); print(3, 8, "Killed", TXT); num(12, 8, kills, TXT); print(3, 10, "Times down", TXT); num(14, 10, deaths, TXT);
   if (mode == 1) { print(3, 12, "Rooms", TXT); num(12, 12, n, TXT); if (n > rec.stand[diff]) { rec.stand[diff] = n; best = 1; } print(3, 14, "Best", TXT); num(12, 14, rec.stand[diff], TXT); }
-  else if (mode == 2) { print(3, 12, "Giants", TXT); num(12, 12, n, TXT); if (n == 9 && (!rec.rush[diff] || secs < rec.rush[diff])) { rec.rush[diff] = secs; best = 1; } if (rec.rush[diff]) { print(3, 14, "Best", TXT); clock_(12, 14, rec.rush[diff], TXT); } }
+  else if (mode == 2) { print(3, 12, "Giants", TXT); num(12, 12, n, TXT); if (n == 10 && (!rec.rush[diff] || secs < rec.rush[diff])) { rec.rush[diff] = secs; best = 1; } if (rec.rush[diff]) { print(3, 14, "Best", TXT); clock_(12, 14, rec.rush[diff], TXT); } }
   else { print(3, 12, "Evidence", TXT); put(14, 12, '0'+(u8)n, TXT); print(15, 12, "/9", TXT); rec.ends |= n == 9 ? 2 : 1; print(3, 14, n == 9 ? "The song is over." : "The song goes on.", TXT); }
   if (best) bold(5, 16, "NEW RECORD", TXT); save_rec(); lit_(); if (best) sfx(S_WIN); wait(30); while (!(KEYS & OKAY)) tick_(); sfx(S_OK); dark_(); song(0);
 }

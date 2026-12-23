@@ -38,8 +38,11 @@ void m_idle(M *m, int lo, int hi) { m->lo = lo; m->hi = hi; }
    the blank, 13 video work that took longer than one blank */
 typedef void (*hook_t)(void);
 static unsigned w[16]; static unsigned hist[64]; static int at_snd = -1, at_hook = -1, at_vsync = -1; static hook_t hook; static unsigned v_last; static int busy; static unsigned dirt;
+/* every write to the cartridge's own memory, in order: address << 8 | value */
+static uint32_t *sv_b; static int sv_n, sv_max; void m_saves(uint32_t *b, int max) { sv_b = b; sv_n = 0; sv_max = max; } int m_savesn(void) { return sv_n; }
 static bool wr(GB_gameboy_t *gb, uint16_t a, uint8_t v) {
   int k = -1;
+  if (a >= 0xA000 && a < 0xC000 && gb->mbc_ram_enable && sv_b && sv_n < sv_max) sv_b[sv_n++] = (uint32_t)a << 8 | v;
   if (a >= 0x8000 && a < 0xA000) { GB_display_sync(gb); if (gb->vram_write_blocked) k = 0; }
   else if (a == 0xFF69 || a == 0xFF6B) { GB_display_sync(gb); if (gb->cgb_palettes_blocked) k = 1; }
   else if (a >= 0xFE00 && a < 0xFEA0) { GB_display_sync(gb); if (gb->oam_write_blocked) k = 2; }

@@ -137,7 +137,8 @@ FN u8 room_run(void) {
     switch (gst) {
       case G_IN: if (++gt == 26) { if (task == O_BOSS) { gst = G_FIGHT; } else { gates_set(1); sfx(S_GATE); task_start(); } } break;
       case G_FIGHT: if (task_step()) { gst = G_PRIZE; gt = 0; sfx(S_CLEAR); say(Y_CLEAR, 100); prog = 255; } break;
-      case G_PRIZE: if (++gt == 30) { item *q = it; u8 i; for (i = 0; i != NP-1 && q->k; i++) q++; free_near(128, 120); q->k = prize; q->x = mid_x; q->y = mid_y; q->t = 10; q->a = 0; fx_new(X_RING, mid_x, mid_y-6, 14, 0); } if (gt == 60) { if (task == O_BOSS) { gate = area == 2 ? 4 : 1; gate_open = 1; gates_set(0); } else ways(); gst = G_OPEN; } break;
+      case G_PRIZE: if (++gt == 30) { item *q = it; u8 i; for (i = 0; i != NP-1 && q->k; i++) q++; free_near(128, 120); q->k = prize; q->x = mid_x; q->y = mid_y; q->t = 10; q->a = 0; fx_new(X_RING, mid_x, mid_y-6, 14, 0); } if (gt == 60) { if (task == O_BOSS) { gate = area == 2 ? 4 : 1; gate_open = 1; gates_set(0); tl = 0; } else ways(); gst = G_OPEN; } break;
+      case G_OPEN: if (task == O_BOSS) { item *q = it; for (g = 0; g != NP; g++, q++) if (q->k == prize) break; if (g == NP && ++tl > 150) return 0; } break;      /* nothing more to do here */
     }
     if (got) take();
     g = leaving(); if (g != 255) return g;
@@ -161,12 +162,12 @@ FN void heal(u8 n) { u8 i; marine *m = pl; for (i = 0; i != 2; i++, m++) { m->hp
 FN void shuffle(void) { u8 i, j, g; for (i = 0; i != 6; i++) order[i] = i; for (i = 5; i; i--) { j = rndn(i+1); g = order[i]; order[i] = order[j]; order[j] = g; } }
 /* one room or one giant. The way out, E_DEAD or E_QUIT */
 FN u8 one(u8 room, u8 giant) {
-  u8 g; hard = diff; gate = giant ? 0 : 1 << entry; room_show(room); if (giant) { task = O_BOSS; prize = I_CORES; boss_start(giant-1); } fade_in(); if (giant) { song(boss_song[giant-1]); say(Y_BOSS1+giant-1, 120); }
+  u8 g; hard = diff; if (giant) entry = 2; gate = giant ? 0 : 1 << entry; room_show(room); if (giant) { task = O_BOSS; prize = I_CORES; boss_start(giant-1); } fade_in(); if (giant) { song(boss_song[giant-1]); say(Y_BOSS1+giant-1, 120); }
   g = room_run(); if (g < 4) { prize = sign[g]; entry = (g+2) & 3; } fade_out(); bo_on = 0; weather = 0; return g;
 }
 /* one area: five rooms and the giant. 0: done */
 FN u8 area_run(void) {
-  u8 g; hud_init(); if (depth == ROOMS_N) entry = 0;
+  u8 g; hud_init();
   while (1) {
     if (depth == ROOMS_N) { g = one(arenas[area-1], area); return g < 4 ? 0 : g; }
     task = plan_[area-1][depth]; if (song_now != ar[area-1].song) song(ar[area-1].song); if (!depth) say(Y_AREA1+area-1, 120);
@@ -204,8 +205,8 @@ FN void stand(void) {
 }
 FN void rush(void) {
   u8 g = 0; fresh(0x0FFF); cores = 60; area = 1;
-  while (1) { ui_armoury(0); fit(); hud_init(); depth = ROOMS_N; entry = 0; g = one(arenas[area-1], area); if (g > 3) break; heal(2); cores += 10; if (area == 9) { area = 10; break; } area++; }
-  g = area-1; if (area > 9) area = 9; song(0); ui_result(2, g);
+  while (1) { ui_armoury(0); fit(); hud_init(); depth = ROOMS_N; g = one(arenas[area-1], area); if (g > 3) break; heal(2); cores += 10; if (area == 9) { area = 10; break; } area++; }
+  g = area > 9 ? 10 : area-1; if (area > 9) area = 9; song(0); ui_result(2, g);
 }
 void play(void) BANKED {
   u8 m; ui_boot(); wait(3);
