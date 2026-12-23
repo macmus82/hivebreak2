@@ -176,10 +176,14 @@ section says what changed.
 
 | | Harrower | Undertow | Chaser | Matron | Bloom | Smelter | Walker | Climber | Caller |
 |---|---|---|---|---|---|---|---|---|---|
-| Easy | 16 | 16 | 16 | 14 | 16 | 16 | 16 | 16 | 14 |
-| Hard | 16 | 13 | 16 | 15 | 15 | 10 | 12 | 7 | 10 |
+| Easy | 16 | 16 | 16 | 15 | 16 | 16 | 15 | 16 | 14 |
+| Hard | 16 | 16 | 16 | 15 | 15 | 9 | 13 | 12 | 12 |
 
 A fight takes about a minute (30 seconds to 3 minutes), two storms included.
+
+With one and the same weapon in both hands (`test/weapons.sh`) each of the twelve wins against each of the late giants on Hard at least now and
+then. The Climber is the one that asks for the right gun: ripsaw, edge, breacher and stickies win six of six, rifle, arc rod, thresher
+and singularity two of six.
 
 **Holding fire, measured** (`test/styles.sh`, five areas, rifle and breacher, up to the first defeat, 35 rooms):
 
