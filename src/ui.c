@@ -150,7 +150,7 @@ FN void gun_(u8 i) {
 }
 FN void hold_(void) { u8 i; for (i = 0; i != 2; i++) { u8 y = i ? 8 : 2, n = len(arm_n[pl[i].wpn]); put(6, y+3, i == sel ? '{' : ' ', TXT); if (7+n < 20) put(7+n, y+3, i == sel ? '}' : ' ', TXT); } clear(14, 3); if (sel < 2) print(0, 14, arm_t[pl[sel].wpn], TXT); else print(3, 15, "Ready to move out", TXT); choice(sel == 2 ? "MOVE OUT" : "MOVE OUT", 17); if (sel != 2) { put(4, 17, ' ', TXT); put(15, 17, ' ', TXT); } }
 FN void bank_(void) { print(15, 0, "     ", TXT); put(15, 0, '`', TXT); num(16, 0, cores, TXT); }
-void ui_log(u8 n) BANKED { plain(); bold(2, 3, "EVIDENCE   OF 9", TXT); put(11, 3, '0'+n, TXT); lit_(); sfx(S_EVID); page(log_t[n-1], 7); dark_(); }
+void ui_log(u8 n) BANKED { picture(PIC_LOG1-1+n); clear(12, 6); bold(2, 12, "EVIDENCE   OF 9", TXT); tm_[(12 << 5)+11] = 227+n; lit_(); sfx(S_EVID); page(log_t[n-1], 13); dark_(); }
 void ui_armoury(u8 log) BANKED {
   u8 i, w; song(M_REST); if (log) ui_log(log); plain();
   bold(0, 0, "ARMOURY", TXT); bank_(); for (i = 0; i != 20; i++) { put(i, 1, '_', TXT); put(i, 13, '_', TXT); }
@@ -192,12 +192,13 @@ u8 ui_over(void) BANKED {                                     /* 1: again */
 }
 /* what it came to: mode 0 campaign, 1 last stand, 2 boss rush */
 void ui_result(u8 mode, u16 n) BANKED {
-  u8 best = 0; plain(); song(mode ? M_CLEAR : M_STORY); bold(mode ? 5 : 3, 1, mode == 1 ? "LAST STAND" : mode ? "BOSS RUSH" : "PORT MERIDIAN", TXT); print(3, 3, diff ? "on Hard" : "on Easy", TXT);
-  print(3, 6, "Time", TXT); clock_(12, 6, secs, TXT); print(3, 8, "Killed", TXT); num(12, 8, kills, TXT); print(3, 10, "Times down", TXT); num(14, 10, deaths, TXT);
-  if (mode == 1) { print(3, 12, "Rooms", TXT); num(12, 12, n, TXT); if (n > rec.stand[diff]) { rec.stand[diff] = n; best = 1; } print(3, 14, "Best", TXT); num(12, 14, rec.stand[diff], TXT); }
-  else if (mode == 2) { print(3, 12, "Giants", TXT); num(12, 12, n, TXT); if (n == 10 && (!rec.rush[diff] || secs < rec.rush[diff])) { rec.rush[diff] = secs; best = 1; } if (rec.rush[diff]) { print(3, 14, "Best", TXT); clock_(12, 14, rec.rush[diff], TXT); } }
-  else { print(3, 12, "Evidence", TXT); put(14, 12, '0'+(u8)n, TXT); print(15, 12, "/9", TXT); rec.ends |= n == 9 ? 2 : 1; print(3, 14, n == 9 ? "The song is over." : "The song goes on.", TXT); }
-  if (best) bold(5, 16, "NEW RECORD", TXT); save_rec(); lit_(); if (best) sfx(S_WIN); wait(30); while (!(KEYS & OKAY)) tick_(); sfx(S_OK); dark_(); song(0);
+  u8 best = 0; picture(mode == 1 ? PIC_CRASH : mode ? n == 10 ? PIC_CABLE : PIC_OVER : n == 9 ? PIC_DAWN : PIC_FALL); song(mode ? M_CLEAR : M_STORY); clear(12, 6);
+  bold(0, 12, mode == 1 ? "LAST STAND" : mode ? "BOSS RUSH" : "PORT MERIDIAN", TXT); bold(16, 12, diff ? "HARD" : "EASY", TXT);
+  print(0, 14, "Time", TXT); clock_(5, 14, secs, TXT); print(0, 15, "Kills", TXT); num(6, 15, kills, TXT);
+  if (mode == 1) { print(12, 14, "Rooms", TXT); num(18, 14, n, TXT); if (n > rec.stand[diff]) { rec.stand[diff] = n; best = 1; } print(12, 15, "Best", TXT); num(18, 15, rec.stand[diff], TXT); }
+  else if (mode == 2) { print(11, 14, "Giants", TXT); num(18, 14, n, TXT); if (n == 10 && (!rec.rush[diff] || secs < rec.rush[diff])) { rec.rush[diff] = secs; best = 1; } if (rec.rush[diff]) { print(10, 15, "Best", TXT); clock_(15, 15, rec.rush[diff], TXT); } }
+  else { print(12, 14, "Down", TXT); num(17, 14, deaths, TXT); print(12, 15, "Logs", TXT); put(17, 15, '0'+(u8)n, TXT); print(18, 15, "/9", TXT); rec.ends |= n == 9 ? 2 : 1; print(0, 17, n == 9 ? "The song is over." : "The song goes on.", TXT); }
+  if (best) bold(5, 17, "NEW RECORD", TXT); save_rec(); lit_(); if (best) sfx(S_WIN); wait(30); while (!(KEYS & OKAY)) tick_(); sfx(S_OK); dark_(); song(0);
 }
 
 /* ---------------------------------------------------------------- the pause: the status bar slides up with a panel under it. 1: back to the title */

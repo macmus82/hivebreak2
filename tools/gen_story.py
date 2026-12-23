@@ -2,10 +2,10 @@
 import os, sys, textwrap
 from multiprocessing import Pool
 import numpy as np
-import quant, story, arms
+import quant, story, arms, logs
 from gen_ui import F57
 from pack import cached, GEN
-SRC = ['story.py', 'scenes.py', 'arms.py', 'quant.py', 'rt.py', 'gen_story.py']
+SRC = ['story.py', 'scenes.py', 'logs.py', 'arms.py', 'quant.py', 'rt.py', 'gen_story.py']
 F57 = dict(F57); F57.update(dict(a='2054545478', b='7F48444438', c='3844444420', d='384444487F', e='3854545418', f='087E090102', g='0C5252523E', h='7F08040478', i='00447D4000', j='2040443D00', k='7F10284400', l='00417F4000', m='7C04180478', n='7C08040478', o='3844444438', p='7C14141408', q='081414187C', r='7C08040408', s='4854545420', t='043F444020', u='3C4040207C', v='1C2040201C', w='3C4030403C', x='4428102844', y='0C5050503C', z='4464544C44'))
 F57[';'] = '0056360000'; F57['&'] = '3649552250'; F57['#'] = '147F147F14'
 PICT = {'{': ['........', '....22..', '...222..', '..2222..', '.22222..', '..2222..', '...222..', '....22..'], '}': ['........', '..22....', '..222...', '..2222..', '..22222.', '..2222..', '..222...', '..22....'], '|': ['........', '.222222.', '.233332.', '.233322.', '.233222.', '.222222.', '........', '........'], '~': ['........', '.222222.', '.2....2.', '.2....2.', '.2....2.', '.222222.', '........', '........'],
@@ -32,7 +32,7 @@ def best(a, np_, lim, dit, w=None, seeds=3):
     return min((quant.picture(a, np_, lim, sd, dit, 16, w) for sd in range(seeds)), key=lambda q: (((q['rgb']-a)@quant.W)**2).sum())
 def pic(n):
     """palettes (56), map 18 x 32, colours 18 x 32, tiles"""
-    a, w = story.PICS[n](); h = a.shape[0]//8; q = best(a, 7 if n == 'title' else 6, 328 if h == 18 else 240, .3, w, 6 if n == 'title' else 3); M = np.zeros((18, 32), np.uint8); A = np.full((18, 32), 0x0F, np.uint8); k = q['map'].reshape(h, 20)
+    a, w = (story.PICS | logs.PICS)[n](); h = a.shape[0]//8; q = best(a, 7 if n == 'title' else 6, 328 if h == 18 else 240, .3, w, 6 if n == 'title' else 3); M = np.zeros((18, 32), np.uint8); A = np.full((18, 32), 0x0F, np.uint8); k = q['map'].reshape(h, 20)
     M[:h, :20] = (128+k) & 255; A[:h, :20] = q['own'].reshape(h, 20) | (k > 255) << 3 | q['fx'].reshape(h, 20) << 5 | q['fy'].reshape(h, 20) << 6; P = np.zeros((7, 4, 3)); P[:len(q['pal'])] = q['pal']
     return bytes([len(q['tiles']) & 255, len(q['tiles']) >> 8])+bytes(6)+quant.word(P).astype('<u2').tobytes()+M.tobytes()+A.tobytes()+quant.enc(q['tiles']), q['rgb']
 def small(i):
@@ -74,7 +74,7 @@ def texts():
     if not os.path.exists(p) or open(p).read() != t: open(p, 'w').write(t)
 def one(n): return cached('pic-'+n, SRC, pic, n) if isinstance(n, str) else cached(f'small-{n}', SRC, small, n)
 def build(pk):
-    N = list(story.PICS); assert [n for n, _ in STORY] == [n for n in N if n not in ('title', 'over')], N
+    N = list(story.PICS); assert [n for n, _ in STORY] == [n for n in N if n not in ('title', 'over')], N; N += list(logs.PICS)
     with Pool(6) as p: out = p.map(one, N+list(range(14)), 1)
     for i, n in enumerate(N): pk.define('PIC_'+n.upper(), i)
     pk.table('pics', [pk.add('_pic_'+n, o[0]) for n, o in zip(N, out)]); pk.table('smalls', [pk.add(f'_small_{i}', o[0]) for i, o in enumerate(out[len(N):])]); pk.add('LETTERS', letters()); texts(); return out
