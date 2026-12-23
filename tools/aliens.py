@@ -131,6 +131,15 @@ def bloomer(ph, act):
     return m
 
 
+def nest(ph, act):
+    """a mound of eggs that keeps making more: three mouths, a glow inside that beats"""
+    m = Model(); b = {'walk': .5*S(ph*2*PI), 'wind': 1.3, 'hit': 1.9, 'hurt': -.6}[act]
+    m.ell(LIMB, (0, 0, 4), (11+b*.3, 8.4+b*.3, 5)); m.ell(SKIN, (0, -.6, 10), (7.6+b*.5, 6.4+b*.5, 7.5+b)); m.ell(SHELL, (0, -2.4, 14), (5.6+b*.4, 4.4, 5+b))
+    for i, (t, z, r) in enumerate(((1.57, 9, 2.9), (.5, 6.5, 2.1), (2.7, 6, 2.2), (4.4, 10, 2.2))): x, y = 7.2*C(t), 6.2*S(t); m.ell(SHELL, (x*.86, y*.86, z), (r+1.2, r+1.2, r+1.3)); m.ell(GLOW, (x, y, z), (r*.8+b*.25,)*3)
+    for i in range(6): a = i*PI/3+.2; m.limb(LIMB, [(8*C(a), 6*S(a), 3), (12*C(a), 8.4*S(a), .8)], 1.7, .6)
+    return m
+
+
 def puffer(ph, act):
     """a drifting bladder full of poison, a mouth underneath, warts that glow"""
     m = Model(); b = {'walk': .35*S(ph*2*PI), 'wind': .9, 'hit': 1.4, 'hurt': -.4}[act]; z = 10.5
@@ -219,7 +228,7 @@ def sapper(ph, act):
 KINDS = {'mite': (mite, 'S', 8, 16, 4, 11, 4, 1.0), 'hound': (hound, 'M', 16, 16, 8, 12, 6, .92), 'spitter': (spitter, 'M', 16, 16, 8, 12, 6, .86), 'ram': (ram, 'L', 24, 32, 12, 22, 6, .92),
     'snapper': (snapper, 'M', 16, 16, 8, 12, 6, .95), 'eel': (eel, 'M', 16, 16, 8, 14, 6, .95), 'wasp': (wasp, 'M', 16, 16, 8, 15, 6, .95), 'leaper': (leaper, 'M', 16, 16, 8, 12, 6, .95), 'husk': (husk, 'T', 16, 32, 8, 25, 6, 1.0), 'stalker': (stalker, 'M', 16, 16, 8, 12, 6, .92),
     'bloomer': (bloomer, 'L', 24, 32, 12, 22, 6, 1.0), 'puffer': (puffer, 'M', 16, 16, 8, 15, 6, .95), 'slag': (slag, 'M', 16, 16, 8, 11, 6, .95), 'borer': (borer, 'M', 16, 16, 8, 13, 6, .9), 'guard': (guard, 'T', 16, 32, 8, 25, 6, 1.0), 'shielder': (shielder, 'T', 16, 32, 8, 25, 6, 1.0),
-    'drone': (drone, 'M', 16, 16, 8, 15, 6, .95), 'priest': (priest, 'T', 16, 32, 8, 26, 6, 1.0), 'brute': (brute, 'X', 32, 32, 16, 23, 6, 1.0), 'sapper': (sapper, 'M', 16, 16, 8, 11, 6, .92)}
+    'drone': (drone, 'M', 16, 16, 8, 15, 6, .95), 'priest': (priest, 'T', 16, 32, 8, 26, 6, 1.0), 'brute': (brute, 'X', 32, 32, 16, 23, 6, 1.0), 'sapper': (sapper, 'M', 16, 16, 8, 11, 6, .92), 'nest': (nest, 'L', 24, 32, 12, 22, 6, 1.0)}
 COL = {  # colours 1..3
     'violet': [(22, 10, 34), (124, 62, 150), (238, 170, 250)], 'rust': [(30, 12, 14), (168, 64, 40), (255, 190, 110)], 'moss': [(12, 24, 20), (70, 132, 72), (214, 250, 130)],
     'bone': [(26, 18, 26), (150, 118, 106), (250, 232, 196)], 'steel': [(14, 18, 30), (92, 112, 142), (226, 240, 255)], 'ember': [(40, 10, 8), (220, 84, 24), (255, 236, 130)], 'ice': [(10, 20, 44), (60, 130, 196), (206, 250, 255)], 'pink': [(40, 8, 30), (200, 60, 110), (255, 196, 190)]}

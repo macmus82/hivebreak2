@@ -2,7 +2,7 @@
 import inspect, sys
 from multiprocessing import Pool
 import numpy as np
-import rooms as R, quant
+import rooms as R, areas, quant
 from field import tone
 from pack import cached
 SRC = ['field.py', 'quant.py']       # and the room's own plan and painter: see job()
@@ -25,10 +25,13 @@ def relight(c, i):
     s = STATES[i]; g = np.ones(3)*(.45*np.asarray(s.get('sun', 1))+.25*np.asarray(s.get('amb', 1))+.3*np.asarray(s.get('lamp', 1)))+np.asarray(s.get('tint', (0, 0, 0)))*2; return np.clip(c*g**(1/1.35), 0, 1)
 def make(name):
     area, plan, seed, extra, gain = R.ROOMS[name]; A = R.ARENA.get(name); NP, LIM = (3, 200) if A else (7, NT); vid = (lambda i: i+128 if i < 128 else i+256) if A else (lambda i: i)
+    lq = areas.LIQ.get(area % 10) if 'w' in ''.join(plan) else None
+    if lq: LIM -= 16; NP -= 1; li, lc = areas.liquid(lq[0]); lt = np.tile(lc[li[0]], (7, 8, 1))
     v = {}
     for k in ('open', 'shut', 'broken'):
         r = R.build(area, plan, seed, extra, broken=k == 'broken', shut=k == 'shut', name=name); r.f.render()
         v[k] = [tone(r.f.mix(**s), gain) for s in STATES]
+        if lq: v[k] = [a*(1-r.f.liq[..., None])+relight(lt, i)*r.f.liq[..., None] for i, a in enumerate(v[k])]
         if A: lay(v[k], A, r.f.amb)
         if k == 'open': g = r.g; cmap = r.cm
     base = v['open']; T = quant.split(base[0]); at = [('open', i) for i in range(896)]
@@ -57,11 +60,16 @@ def make(name):
         for x in range(16):
             if g[y, x] in 'cf~oL':
                 for a in range(-1, 2): wt[max(y*2+a, 0)*32+x*2:max(y*2+a, 0)*32+x*2+2] = 4
+    full = np.zeros(len(at), bool)
+    if lq: full[:896] = quant.split(np.repeat(r.f.liq[..., None], 3, -1)).min((1, 2)) > .99; wt[full] = 1e-6
     best = None
     for sd in range(4):                             # a few starts, keep the closest picture
         PAL, ow = quant.palettes(T, NP, sd, 14, wt); idx = quant.indices(T, PAL, ow, .5); e = (((np.take_along_axis(PAL[ow], idx[..., None], 1)-T)@quant.W)**2).sum((1, 2))@wt
         if best is None or e < best[0]: best = (e, PAL, ow, idx)
-    _, PAL, ow, idx = best; tiles, pick, fx, fy = quant.fold(T, idx, PAL, ow, LIM, wt)
+    _, PAL, ow, idx = best
+    if lq:                                          # the liquid's own colours; its shores may use them too
+        PAL = np.concatenate([PAL, np.round(lc[None]*31)/31]); E = np.stack([((T[:, :, None]@quant.W-(PAL[p]@quant.W)[None, None])**2).sum(-1).min(-1).sum(-1) for p in range(NP+1)], 1); ow = E.argmin(1); ow[full] = NP; idx = quant.indices(T, PAL, ow, .5); idx[full] = 0; NP += 1
+    tiles, pick, fx, fy = quant.fold(T, idx, PAL, ow, LIM, wt)
     f = tiles[pick].reshape(-1, 8, 8); f = np.where(fx[:, None, None] == 1, f[:, :, ::-1], f); f = np.where(fy[:, None, None] == 1, f[:, ::-1], f).reshape(-1, 64)
     pals = []                                       # the colours in every light: what those very pixels look like then
     for s in range(8):
@@ -69,12 +77,17 @@ def make(name):
         for p in range(NP):
             m = ow == p
             for c in range(4):
-                q = (f[m] == c); P[p, c] = X[m][q].mean(0) if q.any() else PAL[p, c]
+                q = (f[m] == c)
+                if lq and p == NP-1: P[p, c] = relight(lc[c], s); continue
+                P[p, c] = X[m][q].mean(0) if q.any() else PAL[p, c]
         pals.append(P)
     word = lambda P: quant.word(P).astype('<u2').tobytes()
     pick = np.array([vid(i) for i in range(len(tiles))])[pick]
     ta = [(int(pick[i]) & 255, int(ow[i]) | (8 if pick[i] >= 256 else 0) | int(fx[i]) << 5 | int(fy[i]) << 6) for i in range(len(at))]
-    b = bytearray(0x3000); b[0:len(tiles)*16] = quant.enc(tiles)
+    if lq:
+        ln = (184 if A else 160); hw = li.reshape(4, 4, 8, 4, 8).transpose(0, 1, 3, 2, 4).reshape(4, 16, 64)
+        for i in np.where(full)[0]: ta[i] = (ln+(i >> 5) % 4*4+i % 4, (NP-1) | 8)
+    b = bytearray(0x3100); b[0:len(tiles)*16] = quant.enc(tiles)
     b[0x1C00:0x1F80] = bytes(t for t, a in ta[:896]); b[0x1F80:0x2300] = bytes(a for t, a in ta[:896]); b[0x2300:0x2500] = b''.join(word(P) for P in pals)
     b[0x2500:0x25E0] = bytes(cmap.reshape(-1).astype(np.uint8)); o = 0x2600; assert len(pat) <= 24, (name, len(pat))
     for c, l in pat:
@@ -85,12 +98,28 @@ def make(name):
     for l in drs:
         for i in l: b[o], b[o+1] = ta[i]; o += 2
     b[0x2C00] = len(tiles) & 255; b[0x2C01] = len(tiles) >> 8; b[0x2C02] = 1 if A else 0
+    if lq: b[0x2C03] = lq[1]; b[0x2C04] = ln; b[0x2C40:0x3040] = quant.enc(hw.reshape(-1, 64))
+    if lq: k = np.where(full)[0]; f[k] = hw[0][(k >> 5) % 4*4+k % 4]
     rgb = quant.join(np.take_along_axis(PAL[ow], f[..., None], 1)[:896], 32)
     return (bytes(b), rgb, pals) if A else (bytes(b), rgb)
 
 
+def srcs(fn, got=None):
+    """the source of a painter and of everything of ours it calls"""
+    got = {} if got is None else got; todo = [fn.__code__]
+    if fn.__name__ in got: return got
+    got[fn.__name__] = inspect.getsource(fn)
+    while todo:
+        c = todo.pop(); todo += [k for k in c.co_consts if inspect.iscode(k)]
+        for n in c.co_names:
+            q = getattr(areas, n, None) or getattr(R, n, None)
+            if inspect.isfunction(q) and q.__module__ in ('areas', 'rooms'): srcs(q, got)
+            elif n.isupper() and q is not None and n not in ('ROOMS', 'AREAS', 'ARENA'): got[n] = repr(q)
+    return got
 def job(n):
-    a, plan, seed, extra, gain = R.ROOMS[n]; f = R.AREAS[a]; src = [inspect.getsource(q) for q in (f, R.Room, R.crates, R.tanks, R.gates, R.build, R.deck16, make, lay, relight)+tuple(R.USES.get(a, ()))+((extra,) if extra else ())]
+    a, plan, seed, extra, gain = R.ROOMS[n]; src = {}
+    for q in (R.AREAS[a], R.build, areas.liquid)+((extra,) if extra else ()): srcs(q, src)
+    src = sorted(src.items())+[inspect.getsource(q) for q in (R.Room, make, lay, relight)]+[areas.LIQ.get(a % 10)]
     return n, cached('room-'+n, SRC, make, n, key=repr((src, plan, seed, gain, R.ARENA.get(n), R.KIND, R.GATES, STATES, NT, DOORS)))
 
 
@@ -104,6 +133,7 @@ def build(pk, names=None):
             for s in range(8): b[0x2300+s*64+24:0x2300+s*64+56] = quant.word(P[s]).astype('<u2').tobytes()
             F = P[0].copy(); A = np.array(R.ARENA[n]['col'][2])/255; keep = np.abs(F[:2, 2:]-A).max(-1) < .06; F[:2, 2:] = np.where(keep[..., None] | (F[:2, 2:].max(-1) < .2)[..., None], F[:2, 2:], F[:2, 2:]*.35+np.array((1, .86, .74))*.65); F[2:] = F[2:]*.45+np.array((1, .80, .68))*.55; b[0x2C10:0x2C30] = quant.word(F).astype('<u2').tobytes()          # when it is hit
             out[n] = (bytes(b), out[n][1])
+    for a, l in R.plans.AREA.items(): pk.define(f'ROOMS_{a}', '{'+','.join(str(names.index(n)) for n in l)+'}')
     for i, n in enumerate(names): pk.define('ROOM_'+n.upper(), i); rows.append(pk.add('_room_'+n, out[n][0], 0x4000))
     pk.table('rooms', rows); return out
 

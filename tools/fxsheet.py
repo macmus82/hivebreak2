@@ -49,7 +49,8 @@ def add(name, img, pal):
 
 
 for i in range(5): add(f'TRACE{i}', streak(i*math.pi/8, 9 if i < 3 else 7.6, 1.55), 3)       # 0 = up and down ... 4 = left and right
-for i in range(5): add(f'BEAM{i}', streak(i*math.pi/8, 15 if i < 2 else 11 if i == 2 else 8.2, 1.3), 4)
+add('HEART', px(['.11..11.', '13311331', '13333331', '13333331', '13233231', '.132231.', '..1331..', '...11...'], y0=5), 3); add('SKULL', px(['.111111.', '13333331', '13333331', '13113113', '13113113', '13333331', '.131131.', '.131131.', '..1111..'], y0=4), 3)
+add('BEAM2', streak(math.pi/4, 11, 1.3), 4); add('RAIN', px(['.....3..', '.....2..', '....32..', '....2...', '...32...', '...2....', '..32....', '..2.....'], y0=4), 4); add('FLAKE', px(['..3.....', '.323....', '..3.....'], y0=6), 3); add('DOTS', ringp(3.1, 1.5, 8, 16), 4)
 add('PELLET', ball(2.3), 3); add('ACID0', ball(3.5, lv=(0, .30, .66)), 7); add('ACID1', ball(3.0, lv=(0, .18, .5)), 7)
 add('FLAME0', puff(2.6, 1), 3); add('FLAME1', puff(3.9, 2, lv=(0, .3, .7)), 3); add('FLAME2', puff(7.4, 3, 16, lv=(0, .25, .62)), 3); add('FLAME3', puff(7.2, 7, 16, lv=(.05, .5, .9)), 3)
 add('SMOKE', puff(6.2, 9, 16, lv=(.1, 2, 3)), 0)
@@ -78,7 +79,7 @@ OBPAL = [None, None, None, [(120, 24, 8), (255, 140, 24), (255, 244, 180)], [(24
 def build(pk):
     n = FIRST; data = b''
     for name, L, pal in SHEET: pk.define('T_'+name, n*2); pk.define('P_'+name, pal); data += b''.join(spr.tiles816(t) for t in L); n += len(L)
-    assert n <= 64, n; pk.define('N_FX', n-FIRST); pk.add('FX', data); print('effects:', n-FIRST, 'pieces')
+    assert n <= 64, n; print(n); pk.define('N_FX', n-FIRST); pk.add('FX', data); print('effects:', n-FIRST, 'pieces')
 
 
 if __name__ == '__main__':

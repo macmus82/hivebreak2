@@ -31,9 +31,11 @@ static const kind_t kd[N_KINDS] = {                          /* health, reach, s
   /* priest   */ { 44, 9, Z_T, 10, 0, 1, AP_VIOLET },
   /* brute    */ { 230, 16, Z_X, 9, F_HEAVY, 2, AP_RUST },
   /* sapper   */ { 8, 8, Z_M, 23, 0, 0, AP_EMBER },
+  /* nest     */ { 90, 13, Z_L, 0, F_HEAVY, 0, AP_VIOLET },
 };
-u8 apal[3];                                                 /* the three sets of alien colours loaded now */
-static u8 ward[NE];                                         /* a priest looks after these */
+u8 nest_k[3]; u8 apal[3];                                                 /* the three sets of alien colours loaded now */
+static u8 ward[NE], det[NE];                                 /* det: goes round something low that it can see over */
+                                        /* a priest looks after these */
 static u8 bqx[6], bqy[6], bqk[6], bqn, bqt;                 /* bursts waiting their turn: one kills the next, never all in one frame */
 FN void later(u8 bx, u8 by, u8 k) { if (bqn < 6) { bqx[bqn] = bx; bqy[bqn] = by; bqk[bqn] = k; bqn++; } }
 
@@ -43,7 +45,7 @@ u8 alien_new(u8 kind, u8 ax, u8 ay) BANKED {
   if (i == NE) return 255;
   c = cell_get(z_n[q->sz]); if (c == 255) return 255;
   memset(a, 0, sizeof(alien)); a->kind = kind; a->x = (u16)ax << 8; a->y = (u16)ay << 8; a->hp = q->hp; if (hard) a->hp += a->hp >> 2; if (co) a->hp += a->hp >> 1;
-  a->cell = c; a->sz = q->sz; a->pal = apal[0] == q->pal ? 5 : apal[1] == q->pal ? 6 : apal[2] == q->pal ? 7 : 5+(kind & 1); ward[i] = 0; a->r = q->r; a->flags = q->flags; a->shown = 255; a->tile = c << 1; a->st = 250; a->t = 26; a->b = rnd(); er[i] = et[i] = 0; en_n++;
+  a->cell = c; a->sz = q->sz; a->pal = apal[0] == q->pal ? 5 : apal[1] == q->pal ? 6 : apal[2] == q->pal ? 7 : kind == K_EEL || kind == K_WASP ? 7 : 5+(kind & 1); ward[i] = det[i] = 0; a->r = q->r; a->flags = q->flags; a->shown = 255; a->tile = c << 1; a->st = 250; a->t = 26; a->b = rnd(); er[i] = et[i] = 0; en_n++;
   return i;
 }
 FN void gone(u8 i) { alien *a = en+i; cell_free(a->cell, z_n[a->sz]); a->kind = 0; er[i] = et[i] = 0; en_n--; }
@@ -99,7 +101,7 @@ FN void keep_in(void) { if ((u8)(e->x >> 8) < 14 || (u8)(e->x >> 8) > 242) { e->
 FN void head(u8 a, u8 sp) { e->vx = mul6(SX(a), sp); e->vy = mul6(SY(a), sp); }
 FN void face(u8 a) { e->dir = ((a+4) >> 3) & 7; }
 /* the way to the prey: straight if nothing is in between, else along the flow map */
-FN u8 way(void) { u8 c, f; if (e->c) return pa; c = (y & 0xF0) | (x >> 4); f = flow[c]; if (f > 7) return pa; return ang_to(x, y, ((c & 15) << 4)+8+SX(f << 3)/4, (c & 0xF0)+10+SY(f << 3)/4); }
+FN u8 way(void) { u8 c, f; if (hitwall) det[ei] = 9; if (det[ei]) det[ei]--; else if (e->c) return pa; c = (y & 0xF0) | (x >> 4); f = flow[c]; if (f > 7) return pa; return ang_to(x, y, ((c & 15) << 4)+8+SX(f << 3)/4, (c & 0xF0)+10+SY(f << 3)/4); }
 #define NEXT(s, n) { e->st = s; e->t = n; }
 
 void shoot(u8 k, u8 sx, u8 sy, u8 ang, u8 v) BANKED { u8 i; shot *s = sh; for (i = 0; i != NS; i++, s++) if (!s->k) { s->k = k; s->x = (u16)sx << 8; s->y = (u16)sy << 8; s->vx = mul6(SX(ang), v); s->vy = mul6(SY(ang), v); s->t = 200; return; } }
@@ -117,6 +119,7 @@ FN void ringof(u8 n, u8 off, u8 v) { u8 st = 64/n; while (n) { n--; shoot(1, x, 
 FN u8 free_c(u8 c) { return c < 224 && c > 15 && !(cm[c] & ~C_SLOW); }
 FN void place(u8 c) { x = (c << 4)+8; y = (c & 0xF0)+10; e->x = (u16)x << 8; e->y = (u16)y << 8; ex[ei] = x; ey[ei] = y-(e->r >> 1); }
 
+static const i8 nx_[4] = { 15, -15, 0, 0 }, ny_[4] = { 4, 4, 15, -15 };
 static const u8 mv_[4] = { 1, 0, 1, 0 };                     /* states 0 and 2 move: walking and striking; 1 and 3 stand: winding up and getting over it */
 FN void ai(void) {
   u8 a, i, c, s = kd[e->kind-1].sp; if (hard) s += s >> 2;
@@ -242,6 +245,12 @@ FN void ai(void) {
       else if (e->st == 2) { if (e->a != 255 && !(e->t & 4)) { quake(1); fx_new(X_SMOKE, x, y, 10, 0); } if (hitwall && e->a != 255) { e->stun = 80; quake(7); sfx(S_STOMP); NEXT(0, 60); } else if (!e->t) NEXT(3, 40); }
       else if (!e->t) NEXT(0, 40);
       break;
+    case K_NEST:                                          /* makes more of them until it is gone */
+      halt();
+      if (e->st == 0 && !e->t && en_n < 11) NEXT(1, 30);
+      if (e->st == 1 && !e->t) { s = nest_k[rndn(3)]; for (i = 0; i != 5; i++) { a = x+nx_[(i+e->b) & 3]; c = y+ny_[(i+e->b) & 3]; if (i == 4) { a = x; c = y; } if (free_c((c & 0xF0) | (a >> 4))) break; } if (i != 5) alien_new(s, a, c); e->b++; sfx(S_SPAWN); NEXT(2, 12); }
+      if (e->st == 2 && !e->t) NEXT(0, hard ? 90 : 130);
+      break;
     case K_SAPPER:                                        /* runs, blinks, blows up, and takes its friends along */
       if (e->st == 0) { a = way()+(SX((tick << 1)+e->b) >> 3); head(a, s); face(a); if (pd < 24) { NEXT(1, 22); sfx(S_ALARM); } }
       else if (e->st == 1) { if (e->t & 4) e->flash = 1; if (!e->t) hurt_me(255, H_ALL); }
@@ -259,7 +268,10 @@ FN void think(void) {
   if (e->cold) { if (e->cold > 92) { e->cold -= 2; return; } e->cold = e->cold > 90 || e->cold < 2 ? 0 : e->cold-2; }
   if (e->stun) { e->stun = e->stun > 4 ? e->stun-4 : 0; if (e->flags & F_HEAVY) e->vx = e->vy = 0; else { e->vx /= 2; e->vy /= 2; e->want = 1; } return; }
   pd = dist8(x, y, px, py); pa = ang_to(x, y, px, py); hitwall = e->d; e->d = 0;
-  if (!((u8)((tick >> 2)+(ei >> 2)) & 3)) e->c = see(x, y, px, py);
+  if (!((u8)((tick >> 2)+(ei >> 2)) & 3)) {
+    u8 k = (y & 0xF0) | (x >> 4); e->c = see(x, y, px, py);
+    if ((cm[k] & C_WALK) && !(e->flags & (F_FLY | F_HID)) && e->kind != K_EEL && !hitwall) { u8 i; static const u8 nb[4] = { 1, 255, 16, 240 }; for (i = 0; i != 4; i++) if (free_c(k+nb[i])) { place(k+nb[i]); break; } }      /* it stands in something */
+  }
   ai(); if (!e->kind) return; if (e->flags & F_FLY) keep_in();
   if (mv_[e->st & 3]) e->want = e->cold ? 2 : 1;
   if (!e->stun && er[ei] && kd[e->kind-1].dmg) et[ei] = e->r;

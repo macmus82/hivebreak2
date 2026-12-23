@@ -87,7 +87,7 @@ typedef struct {                                             /* 32 bytes; src/fa
   u8 an, shown, r, flags, at, tile, sz, pal;                 /* at: colours, 0 = not drawn */
   u8 flash, stun, burn, cold, shock, a, b, c, tag, cell, want, d;
 } alien;
-extern alien __at(0xC700) en[NE]; extern u8 en_n, apal[3], dark; void aliens_clear(void) BANKED;
+extern alien __at(0xC700) en[NE]; extern u8 en_n, apal[3], nest_k[3], dark, weather; void aliens_clear(void) BANKED;
 #define F_PLATE 1                                            /* nothing gets through the front */
 #define F_FLY   2
 #define F_HEAVY 4
@@ -110,11 +110,16 @@ enum { X_NONE, X_MUZ, X_SPARK, X_GORE, X_BIT, X_SMOKE, X_RING, X_ZAP, X_BOOM, X_
 typedef struct { u8 k, x, y, t, a, p, q, m; } effect;               /* p: tile, q: attributes, m: how it is drawn (src/fast.c) */
 extern effect fx[NF];
 #define NP 6
-enum { I_NONE, I_MED, I_CORE, I_CRATE, I_LOG };
+enum { I_NONE, I_MED, I_CORE, I_CRATE, I_LOG, I_HEART, I_BIGMED, I_CORES, I_BOSS };      /* the last four, and crates and logs, are prizes */
 typedef struct { u8 k, x, y, t, a; } item;
 extern item it[NP];
 typedef struct { u8 on, x, y, t, a, own; } helper;           /* shield or sentry */
 extern helper hp_[2];
+#define NG 4
+extern u8 sign[NG];                                          /* what waits behind each gate (I_ names), 0 = nothing */
+extern u8 sp_x, sp_y, sp_r;                                  /* the ring to stand in, 0 = none */
+extern u8 prog;                                              /* how far the task is, 0-44; 255 = no bar */
+extern u16 cores, owned, logs; extern u8 marks[12], diff, depth, got;      /* what the marines have gathered; got: a prize was just picked up */
 
 extern u8 big_n, bu_sp; void fx_draw(void); void fx_clear(void);
 void marines_init(void) BANKED; void marines_step(void) BANKED; void bullets_step(void) BANKED;
@@ -158,6 +163,7 @@ extern u8 fi_x, fi_r, fi_h, fi_or, fi_b; extern u16 fi_p;
 void fade_out(void) BANKED; void fade_in(void) BANKED;
 void draw(void) BANKED; void boom_reset(void) BANKED; void hud_init(void) BANKED; void hud_step(void) BANKED; void say(const char *s, u8 t) BANKED;
 void quake(u8 n);
+void cam_snap(void) BANKED; void hint(u8 n) BANKED;
 
 /* ---------------------------------------------------------------- sound */
 void snd_tick(void);

@@ -46,9 +46,29 @@ FN void fx_show(void) {                                   /* big blasts: their p
   }
 }
 void boom_reset(void) BANKED { u8 i; for (i = 0; i != 2; i++) if (boom_c[i] != 255) { cell_free(boom_c[i], 8); boom_c[i] = 255; } }
-static const u8 it_t[5] = { 0, T_MED, T_CORE, T_CRATE, T_LOG };
-FN void items_show(void) { u8 i, x, y; item *q = it; for (i = 0; i != NP; i++, q++) if (q->k && (q->t > 40 || q->k > I_CORE || (q->a & 4))) { x = q->x-shx+4; y = q->y-shy+4-((q->a >> 4) & 1); if (x > 172 || y > 160) continue; if (q->k == I_CRATE) twin(y, x-4, T_CRATE, 3); else spr(y, x, it_t[q->k], q->k == I_MED ? 3 : 4); } }
+static const u8 it_t[9] = { 0, T_MED, T_CORE, T_CRATE, T_LOG, T_HEART, T_MED, T_CORE, T_SKULL }, it_a[9] = { 0, 3, 4, 3, 4, 3, 3, 4, 3 };
+FN void items_show(void) { u8 i, x, y; item *q = it; for (i = 0; i != NP; i++, q++) if (q->k && (q->t > 40 || q->k > I_CORE || (q->a & 4))) { x = q->x-shx+4; y = q->y-shy+4-((q->a >> 4) & 1); if (x > 172 || y > 160) continue; if (q->k == I_CRATE) twin(y, x-4, T_CRATE, 3); else { spr(y, x, it_t[q->k], it_a[q->k]); if (q->k >= I_HEART && (q->a & 8)) { spr(y-7, x-8, T_FLAKE, 3); spr(y+3, x+9, T_FLAKE, 3); } } } }
 FN void helpers_show(void) { u8 i; helper *q = hp_; for (i = 0; i != 2; i++, q++) if (q->on) twin(q->y-shy+2, q->x-shx, q->on == 1 ? T_SHIELD : T_SENTRY, q->on == 1 ? 0 : 1); }
+/* over each open gate: what is behind it, and an arrow */
+static const u8 gx_[4] = { 128, 226, 128, 30 }, gy_[4] = { 34, 112, 190, 112 };
+FN void signs_show(void) {
+  u8 g, x, y, k, b = (tick >> 3) & 3; if (b == 3) b = 1;
+  for (g = 0; g != 4; g++) if ((k = sign[g])) {
+    x = gx_[g]-shx+4; y = gy_[g]-shy+4-b; if ((u8)(x+8) > 180 || (u8)(y+8) > 164) continue;
+    if (k == I_CRATE) twin(y, x-4, T_CRATE, 3); else spr(y, x, it_t[k], it_a[k]);
+  }
+}
+/* a ring on the floor to stand in */
+FN void ring_show(void) { u8 i, a = (tick >> 1)+(tick & 1 ? 4 : 0), x, y; for (i = 0; i != 8; i++, a += 8) { x = sp_x+mul6(SX(a), sp_r)-shx+4; y = sp_y+mul6(SY(a), sp_r-(sp_r >> 2))-shy+8; if ((u8)(x+8) < 180 && y < 160) spr(y, x, T_DOTS, prog & 1 ? 3 : 4); } }
+/* rain, ash, sparks: they come last, so they give way when there is no room */
+#define NW 7
+static u8 wx[NW], wy_[NW], wcx, wcy;
+static const struct { u8 t, a; i8 vx, vy; } wk[8] = { { 0,0,0,0 }, { T_FLAKE,0,-1,1 }, { T_RAIN,4,-2,5 }, { T_FLAKE,0,0,7 }, { T_FLAKE,7,1,-1 }, { T_FLAKE,3,0,-1 }, { T_FLAKE,4,0,3 }, { T_FLAKE,4,1,0 } };
+FN void weather_show(void) {
+  u8 i, x, y, n = on < 26 ? NW : on < 32 ? 3 : 0; if (!weather) return;
+  for (i = 0; i != n; i++) { x = wx[i]+wk[weather].vx-(u8)(camx-wcx); y = wy_[i]+wk[weather].vy-(u8)(camy-wcy); if (weather < 3 || (i^tick) & 1) { if (weather != 2) x += (vrnd() & 3) == 3; } if (y > 168) { y = wk[weather].vy > 0 ? y > 200 ? 160 : 0 : 160; x = vrnd(); } wx[i] = x; wy_[i] = y; if (x < 168) spr(y, x, wk[weather].t, wk[weather].a); }
+  wcx = camx; wcy = camy;
+}
 /* four corners round the alien the gun has found */
 FN void target_show(void) {
   marine *m = pl+cur; u8 i = m->tgt, x, y, r;
@@ -68,13 +88,14 @@ FN void camera(void) {
   if (shake) { shake--; shx += (vrnd() & 3)-1; shy += (vrnd() & 3)-1; if (shx > 200) shx = 0; if (shx > 96) shx = 96; if (shy > 200) shy = 0; if (shy > 96) shy = 96; }
   scx = shx; scy = shy;
 }
+void cam_snap(void) BANKED { u8 x = PXH(pl+lead), y = PYH(pl+lead); camx = x < 80 ? 0 : x > 176 ? 96 : x-80; camy = y < 70 ? 0 : y > 166 ? 96 : y-70; }
 void draw(void) BANKED {
   camera(); on = 0; rot = (rot+5) & 15;
   marine_show(cur); if (co) marine_show(cur^1);
   if (!(tick & 1)) target_show();
   shot_t = tick & 4 ? T_ACID0 : T_ACID1; fire_t = tick & 8 ? T_FLAME0 : T_FLAME1; shots_draw();
-  aliens_draw(); bullets_show(); bullets_draw(); items_show(); helpers_show(); fx_draw(); if (big_n) fx_show();
-  if (tick & 1) target_show();
+  aliens_draw(); bullets_show(); bullets_draw(); items_show(); signs_show(); if (sp_r) ring_show(); helpers_show(); fx_draw(); if (big_n) fx_show();
+  if (tick & 1) target_show(); weather_show();
 }
 
 /* ---------------------------------------------------------------- the status bar */
@@ -111,7 +132,7 @@ void hud_step(void) BANKED {
   }
   p = hudb+32; *p++ = FACE+2; *p++ = FACE+3; h = o->hp; f = o->act == A_DOWN ? 0 : o->hpmax; for (i = 0; i != 7; i++) *p++ = i >= f ? HT : i < h ? ICON : ICON+1;
   if (msg_t) for (i = 0; i != 11; i++) *p++ = msg[i];
-  else if (boss_bar) { h = boss_bar; for (i = 11; i; i--) { *p++ = h > 3 ? BAR+4 : BAR+h; h = h > 4 ? h-4 : 0; } }
-  else { for (i = 11; i; i--) *p++ = HT; if (combo > 1) { hudb[41] = glyph('X'); num(hudb+42, combo); } }
+  else if (boss_bar || prog != 255) { h = boss_bar ? boss_bar : prog; for (i = 11; i; i--) { *p++ = h > 3 ? BAR+4 : BAR+h; h = h > 4 ? h-4 : 0; } }
+  else { for (i = 11; i; i--) *p++ = HT; if (combo > 1) { hudb[41] = glyph('X'); num(hudb+42, combo); } h = cores > 99 ? 99 : cores; hudb[48] = ICON; num(hudb+49, h); }
   hud_go = 1;
 }

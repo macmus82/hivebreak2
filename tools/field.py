@@ -87,7 +87,7 @@ class Field:
     """a room under construction, in subsamples. Coordinates given to the drawing calls are screen pixels"""
     PAD = 40
     def __init__(s, w=256, h=224, seed=0, ss=SS):
-        s.w, s.h, s.ss, s.seed = w, h, ss, seed; s.H = np.zeros(((h+2*s.PAD)*ss, (w+2*s.PAD)*ss)); s.RGB = np.zeros(s.H.shape+(3,)); s.G = np.zeros_like(s.RGB); s.S = np.zeros_like(s.H)
+        s.w, s.h, s.ss, s.seed = w, h, ss, seed; s.H = np.zeros(((h+2*s.PAD)*ss, (w+2*s.PAD)*ss)); s.RGB = np.zeros(s.H.shape+(3,)); s.G = np.zeros_like(s.RGB); s.S = np.zeros_like(s.H); s.L = np.zeros_like(s.H)          # L: where the moving liquid is
         y, x = np.mgrid[0:s.H.shape[0], 0:s.H.shape[1]]; s.y = (y+.5)/ss-s.PAD; s.x = (x+.5)/ss-s.PAD; s.lamps = []; s.amb = np.array((.2, .22, .3)); s.rng = np.random.default_rng(seed); s.n = 0
     def noise(s, scale, octaves=4, fall=.5): s.n += 1; return noise(*s.H.shape, scale*s.ss, s.seed*131+s.n, octaves, fall)
     def cells(s, scale): s.n += 1; a, b, c = cells(*s.H.shape, scale*s.ss, s.seed*131+s.n); return a/s.ss, b/s.ss, c
@@ -120,7 +120,7 @@ class Field:
         d, sh = light(s.H, Y, Z, nx, ny, nz, ss, np.array(s.lamps or [(0,)*8], float), spec, soft)
         sm = lambda A: A.reshape(s.h, ss, s.w, ss, -1).mean((1, 3))
         a = (.65+.35*nz)[..., None]*o[..., None]
-        s.part = [sm((rgb*d[0]+sh[0])*o[..., None]), sm((rgb*d[1]+sh[1])*o[..., None]), sm(rgb*a), sm(glow), sm(Z)]
+        s.part = [sm((rgb*d[0]+sh[0])*o[..., None]), sm((rgb*d[1]+sh[1])*o[..., None]), sm(rgb*a), sm(glow), sm(Z)]; s.liq = sm(np.where(side, 0., at(s.L)) > .5)[..., 0]*1.
         return s.mix()
     def mix(s, sun=1., lamp=1., amb=1., glow=1., tint=(0, 0, 0)):
         """the same room in another light"""

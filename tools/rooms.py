@@ -1,12 +1,12 @@
 """The rooms: a small plan of 16 x 14 cells each, and a painter for each area.
   #  wall        .  floor       o  solid thing     c  crate (breaks)     f  fuel tank (breaks, burns)
-  ~  the area's danger          =  low thing: stops walking, not shots   L  lamp or fire
+  ~  the area's danger          =  low thing: stops walking, not shots   L  lamp or fire       w  the area's moving liquid: can't be walked, shots go over
 """
 import sys, math
 import numpy as np
 from scipy.ndimage import gaussian_filter
 from field import Field, tone, noise
-import quant
+import quant, areas as A_
 C = 16
 
 
@@ -78,7 +78,7 @@ def tanks(r):
 
 
 WALK, SHOT, BAD, PROP, TANK, DOOR, SLOW = 1, 2, 4, 8, 16, 32, 64
-KIND = {'#': 3, 'o': 3, 'c': 11, 'f': 27, '~': 4, '=': 1, '.': 0, 'L': 1, 'D': 0}
+KIND = {'w': 1, '#': 3, 'o': 3, 'c': 11, 'f': 27, '~': 4, '=': 1, '.': 0, 'L': 1, 'D': 0}
 GATES = [(7, 0, 9, 1), (15, 6, 16, 8), (7, 13, 9, 14), (0, 6, 1, 8)]          # north, east, south, west
 
 
@@ -100,11 +100,12 @@ def gates(r):
             f.paint(np.clip(f.rect(X0+3, Y0+3, X1-3, Y1-3)*(np.sin((f.x+f.y)*.9) > 0)*.35, 0, 1), (220, 200, 90))
 
 
-AREAS = {1: ash}
+AREAS = {1: ash, 2: A_.docks, 3: A_.train, 4: A_.ward, 5: A_.glass, 6: A_.foundry, 7: A_.tower, 8: A_.cablecar, 9: A_.cradle}
 
 
 def build(area, plan, seed, extra=None, broken=False, shut=False, name=''):
     r = Room(area, plan, seed, broken=broken); r.shut = shut; r.name = name; AREAS[area](r)
+    if area % 10 != 1: crates(r); tanks(r)
     if extra: extra(r)
     gates(r)
     r.cm = np.array([[KIND[c] for c in row] for row in r.g])
@@ -125,11 +126,16 @@ def pad(r):
     for x, y in ((x0-3, y0-2), (x1+3, y0-2), (x0-3, y1+3), (x1+3, y1+3)):
         f.paint(f.disc(x, y, 4.4), (104, 108, 124), h=17, spec=.6); f.paint(f.disc(x, y, 2.6), (30, 30, 30), glow=(255, 214, 140)); f.lamp(x, y+(7 if y < 100 else -7), 22, (255, 190, 110), 66, 1.25)
 AREAS[11] = pad
-USES = {1: (wreck,), 11: (ash,)}                     # painters that painters use (so a change is noticed)
 #               zone: where the giant can stand, in tiles; col: gap, plate, bevel as seen
 ARENA = {'boss1': dict(kind='plate', col=((34, 34, 52), (66, 68, 92), (92, 96, 124)), zone=(3, 4, 29, 21))}
 ROOMS = {}
-def room(name, area, seed, plan, extra=None, gain=1.25): ROOMS[name] = (area, plan.split(), seed, extra, gain)
+def room(name, area, seed, plan, extra=None, gain=1.25):
+    p = [list(r) for r in plan.split()]
+    if area != 1:                                   # things right behind the tall south wall couldn't be seen
+        for y in range(1, 13):
+            for x in range(16):
+                if p[y][x] in 'cfo=L' and p[y+1][x] == '#' and p[y-1][x] == '.' and y > 9: p[y][x], p[y-1][x] = '.', p[y][x]
+    ROOMS[name] = (area, [''.join(r) for r in p], seed, extra, gain)
 
 
 room('ash1', 1, 3, """
@@ -163,3 +169,29 @@ room('boss1', 11, 11, """
 #######..#######
 #######..#######
 #######..#######""")
+
+
+def check():
+    """every floor cell can be reached from every way out"""
+    bad = []
+    for n, (a, plan, *_) in ROOMS.items():
+        if len(plan) != 14 or any(len(r) != 16 for r in plan): bad.append((n, 'size', [len(r) for r in plan])); continue
+        g = grid(plan); ok = np.isin(g, list('.~D')); 
+        for x0, y0, x1, y1 in GATES:
+            if not ok[y0:y1, x0:x1].all(): bad.append((n, 'gate', x0, y0))
+        seen = np.zeros_like(ok); todo = [(0, 7)]
+        while todo:
+            y, x = todo.pop()
+            if not (0 <= y < 14 and 0 <= x < 16) or seen[y, x] or not ok[y, x]: continue
+            seen[y, x] = 1; todo += [(y+1, x), (y-1, x), (y, x+1), (y, x-1)]
+        if (ok & ~seen).any(): bad.append((n, 'cut off', [(x, y) for y, x in np.argwhere(ok & ~seen)]))
+        for y in range(14):                         # a body is 10 wide: single gaps are fine, but not as the only way
+            for x in range(16):
+                if g[y, x] == '~' and (x in (0, 1, 14, 15)) and y in (6, 7): bad.append((n, 'danger at a gate', x, y))
+        if (g == 'c').sum()+(g == 'f').sum() > 24: bad.append((n, 'too many things'))
+        if ok.sum() < 90: bad.append((n, 'small', int(ok.sum())))
+    return bad
+
+
+import sys as _s
+if __name__ != '__main__' and 'plans' not in _s.modules: import plans

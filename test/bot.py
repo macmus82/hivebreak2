@@ -6,16 +6,42 @@ DIR = {(0, 1): 'd', (-1, 1): 'dl', (-1, 0): 'l', (-1, -1): 'ul', (0, -1): 'u', (
 
 class Bot:
     """style: 'good' bursts, dodges and flanks; 'hold' only holds fire and stands; 'run' holds fire and runs about"""
-    def __init__(s, g, seed=1, style='good', pad=0): s.g = g; s.r = random.Random(seed); s.style = style; s.t = 0; s.dir = (0, 0); s.hold = 0; s.busy = 0; s.keys = ''; s.pad = pad; s.stuck = 0; s.old = (0, 0); s.goal = None
+    def __init__(s, g, seed=1, style='good', pad=0): s.g = g; s.seed = seed; s.r = random.Random(seed); s.style = style; s.t = 0; s.dir = (0, 0); s.hold = 0; s.busy = 0; s.keys = ''; s.pad = pad; s.stuck = 0; s.old = (0, 0); s.goal = None; s.quiet = 0
     def me(s): return s.g.get('cur')
     def aliens(s): return [(i, s.g.get('ex', i), s.g.get('ey', i)) for i in range(16) if s.g.get('er', i)]
-    def solid(s, x, y): return any(s.g.get('cm', (int(b) & 0xF0) | int(a) >> 4) & 5 for a in (x-6, x+5) for b in (y-4, y+3)) if 8 < x < 248 and 8 < y < 218 else True
+    def solid(s, x, y): return any(s.g.get('cm', (int(b) & 0xF0) | int(a) >> 4) & 5 for a in (x-6, x+5) for b in (y-4, y+3)) if 2 < x < 254 and 2 < y < 222 else True
+    def path(s, x, y, gx, gy):
+        """first step of the shortest walk to a point, as a unit vector, or None"""
+        cm = [s.g.get('cm', i) for i in range(224)]; ok = lambda a, b: 0 <= a < 16 and 0 <= b < 14 and not cm[b*16+a] & 5
+        S, T = (int(x) >> 4, int(y) >> 4), (int(gx) >> 4, int(gy) >> 4); D = {T: 0}; q = [T]
+        while q:
+            c = q.pop(0)
+            if c == S: break
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                n = (c[0]+dx, c[1]+dy)
+                if n not in D and (ok(*n) or n == S): D[n] = D[c]+1; q.append(n)
+        if S not in D: return None
+        if S == T: d = (gx-x, gy-y)
+        else: n = min(((S[0]+dx, S[1]+dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (S[0]+dx, S[1]+dy) in D), key=D.get); d = (n[0]*16+8-x, n[1]*16+9-y)
+        l = math.hypot(*d) or 1; return d[0]/l, d[1]/l
+    def aims(s, x, y):
+        """where it wants to be: a prize, the ring, a way out"""
+        g = s.g
+        for k in range(6):
+            if g.get('it', k, 'k') > 2 and not s.aliens(): return g.get('it', k, 'x'), g.get('it', k, 'y')
+        if g.get('sp_r') and math.hypot(x-g.get('sp_x'), y-g.get('sp_y')) > 22: return g.get('sp_x'), g.get('sp_y')
+        w = [i for i in range(4) if g.get('sign', i)]
+        if w: return [(128, 2), (253, 112), (128, 222), (2, 112)][w[(s.seed+g.get('depth')) % len(w)]]
+        A = s.aliens(); s.quiet = 0 if g.get('bu', 0, 'k') and any(g.get('pl', s.me(), 'tgt') == a[0] for a in A) else s.quiet+1
+        if A and s.quiet > 20: a = min(A, key=lambda a: math.hypot(a[1]-x, a[2]-y)); return (a[1], a[2]+4) if math.hypot(a[1]-x, a[2]-y) > 44 else None
+        return None
     def think(s):
         g = s.g; s.t += 1; i = s.me(); x, y = g.get('pl', i, 'x') >> 8, g.get('pl', i, 'y') >> 8; A = s.aliens()
         if s.style == 'hold': return 'b'
         if s.t % 4 == 1 or not s.keys:
-            best = None
+            best = None; go = s.aims(x, y); go = go and s.path(x, y, *go)
             S = [(g.get('sh', k, 'x') >> 8, g.get('sh', k, 'y') >> 8, g.get('sh', k, 'vx')/16, g.get('sh', k, 'vy')/16) for k in range(24) if g.get('sh', k, 'k')]
+            if go and not A and not S: s.dir = min(DIR, key=lambda d: -(d[0]*go[0]+d[1]*go[1])/math.hypot(*d)); s.keys = DIR[s.dir]; s.near = 99; return s.keys
             for d in list(DIR)+[(0, 0)]:
                 n = math.hypot(*d) or 1; q = 0; nx, ny = x, y
                 for st in (8, 18, 30):
@@ -25,7 +51,7 @@ class Bot:
                     for _, ax, ay in A: e = math.hypot(ax-px, ay-py+6); q += 900/(e*e+60)*(2.2 if e < 26 else 1)
                     for sx, sy, vx, vy in S: t = st/1.3; e = math.hypot(sx+vx*t-px, sy+vy*t-py+8); q += 260/(e*e+20)
                 q += .012*math.hypot(nx-128, ny-112)+(.25 if d != s.dir else 0)+s.r.random()*.1
-                if s.goal: q += .05*math.hypot(nx-s.goal[0], ny-s.goal[1])
+                if go: q -= (.045 if A else .3)*((nx-x)*go[0]+(ny-y)*go[1])
                 for k in range(6):
                     if g.get('it', k, 'k'): q += .012*math.hypot(nx-g.get('it', k, 'x'), ny-g.get('it', k, 'y'))
                 if best is None or q < best[0]: best = (q, d)

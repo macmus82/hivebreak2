@@ -5,7 +5,8 @@
 u8 camx, camy, room_bank, light_st, light_t, shake, gate, area, dark, hard, slow_t, stop_t, arena;
 u8 room_n, room_shut, wave_left, wave_t; u8 spawn_q[16], spawn_n, spawn_t;
 static u8 sqx[8], sqy[8], sq_n;                               /* waiting stains: one is made each frame */
-static u8 light_now, light_c, pr_n, pr_c[24], pr_h[24], brk[8], brk_n, boom_q[4], boom_n, boom_t, bolt;
+static u8 light_now, light_c, an_n, an_c, an_p, an_t, pr_n, pr_c[24], pr_h[24], brk[8], brk_n, bolt; static u16 cut_t;
+u8 weather, sign[NG], sp_x, sp_y, sp_r, got;
 static const u16 hud_pal[4] = { 0x3187, 0x0C62, 0x1E9F, 0x6FBF };
 
 void room_light(u8 st) BANKED { if (st == light_now) return; light_now = st; copy_far(room_bank, (u8 *)(0x6300+(st << 6)), bgp, 56); memcpy(bgp+56, hud_pal, 8); pal_new |= P_BG; vq_left = vq_left > 20 ? vq_left-20 : 0; }
@@ -44,8 +45,9 @@ FN void gate_put(u8 g, u8 shut) {
 void gates_set(u8 shut) BANKED { u8 g; room_shut = shut; for (g = 0; g != 4; g++) if (gate & (1 << g)) { gate_put(g, shut); frame(); } if (!shut) sfx(S_OPEN); }
 
 static u8 sp_i; static u16 sp_o[24];                          /* stains: which place of the map each one took */
+FN void liquid(void) { vq(room_bank, 0x6C40+((u16)an_p << 8), (0x8800+((u16)(an_t & 127) << 4)) | 1, 16); }
 void room_load(u8 n) BANKED {
-  u8 i, c; u16 k; const u8 *p; u8 b0;
+  u8 i, c; u16 k;
   room_n = n; room_bank = rooms[n].bank; vq_left = 0; frame();
   k = peek_far(room_bank, 0x6C00) | (u16)peek_far(room_bank, 0x6C01) << 8; arena = peek_far(room_bank, 0x6C02) == 1; if (arena) { tiles_in(room_bank, 0x4000, k > 128 ? 128 : k, 128); if (k > 128) tiles_in(room_bank, 0x4800, k-128, 384); } else tiles_in(room_bank, 0x4000, k, 0); frame();
   vq(room_bank, 0x5C00, 0x9800, 56); frame(); vq(room_bank, 0x5F80, 0x9801, 56); frame();
@@ -53,10 +55,11 @@ void room_load(u8 n) BANKED {
   memset(cm, 3, 256); copy_far(room_bank, (u8 *)0x6500, cm, 224);
   for (pr_n = 0, k = 0x6600; pr_n != 24; pr_n++, k += 40) { c = peek_far(room_bank, k); if (c == 255) break; pr_c[pr_n] = c; pr_h[pr_n] = cm[c] & C_TANK ? 5 : 14; }
   for (i = 0; i != 24; i++) sp_o[i] = 0xFFFF;
-  sp_i = brk_n = boom_n = sq_n = 0; light_now = 255; light_st = light_t = 0; memset((u8 *)0xDA00, 255, 512); fl_page = 0xDA; fl_go = 0; room_shut = 0;
+  sp_i = brk_n = sq_n = 0; dark = 0; cut_t = 420; memset(sign, 0, NG); sp_r = 0; got = 0; light_now = 255; light_st = light_t = 0; memset((u8 *)0xDA00, 255, 512); fl_page = 0xDA; fl_go = 0; room_shut = 0;
   for (i = 0; i != 4; i++) gate_put(i, !(gate & (1 << i))), frame();
-  memset(sh, 0, sizeof(shot)*NS); boom_reset(); fx_clear(); memset(it, 0, sizeof(item)*NP);
-  room_light(0); b0 = 0; p = &b0; p;
+  memset(sh, 0, sizeof(shot)*NS); boom_reset(); aliens_clear(); fx_clear(); memset(it, 0, sizeof(item)*NP);
+  an_n = peek_far(room_bank, 0x6C03); an_t = peek_far(room_bank, 0x6C04); an_c = an_p = 0; if (an_n) { frame(); liquid(); }
+  room_light(0); bolt = light_c = 0;
 }
 
 /* ---------------------------------------------------------------- things that break */
@@ -107,13 +110,14 @@ FN void items_step(void) {
   u8 i, j; item *q = it; marine *m;
   for (i = 0; i != NP; i++, q++) {
     if (!q->k) continue;
-    q->a++; if (!(q->a & 3) && q->k <= I_CORE && !--q->t) { q->k = 0; continue; }
+    q->a++; if (!(q->a & 3) && q->k <= I_CORE && !--q->t) { q->k = 0; continue; } if (q->k > I_CORE && q->t) { q->t--; continue; }
     if (!((tick^i) & 1)) for (j = 0, m = pl; j != 2; j++, m++) if (m->act < A_DOWN) {
       u8 d = dist8(q->x, q->y, PXH(m), PYH(m));
-      if (d < 34 && d > 2) { u8 a = ang_to(q->x, q->y, PXH(m), PYH(m)); q->x += SX(a) >> 4; q->y += SY(a) >> 4; }
+      if (d < 34 && d > 2 && q->k <= I_CORE) { u8 a = ang_to(q->x, q->y, PXH(m), PYH(m)); q->x += SX(a) >> 4; q->y += SY(a) >> 4; }
       if (d < 11) {
         if (q->k == I_MED) { if (m->hp < m->hpmax) m->hp++; else if (pl[j^1].act == A_OUT && pl[j^1].hp < pl[j^1].hpmax) pl[j^1].hp++; sfx(S_PICK); }
-        else if (q->k == I_CORE) sfx(S_CORE);
+        else if (q->k == I_CORE) { cores++; sfx(S_CORE); }
+        else { got = q->k; fx_new(X_RING, q->x, q->y-6, 14, 0); }
         hud_new = 1; q->k = 0; break;
       }
     }
@@ -132,11 +136,17 @@ void room_step(void) BANKED {
   if (brk_n) { u8 i = brk[0], j; brk_n--; for (j = 0; j != brk_n; j++) brk[j] = brk[j+1]; prop_break(i); }
   if (sq_n && spent() < 100) { sq_n--; stain(sqx[sq_n], sqy[sq_n]); }
   items_step(); spawns(); flow_step();
-  /* light: fires flicker, lightning now and then, blasts light everything for a moment */
+  if (an_n && ++an_c >= an_n) { if (vq_left > 34) { an_c = 0; an_p = (an_p+1) & 3; liquid(); } }
+  if (area == 4 && !arena) { if (!--cut_t) { dark ^= 1; cut_t = dark ? 230 : 560; sfx(dark ? S_ALARM : S_READY); } }      /* the power goes: the husks like that */
   if (light_t) { light_t--; st = light_st; }
   else {
-    if (!light_c) { light_c = 4+(vrnd() & 3); st = vrnd() & 3; light_st = st == 3 ? 0 : st; } light_c--; st = light_st;
-    if (area == 1) { if (!bolt) { if (!(vrnd() | (vrnd() & 1))) bolt = 16; } else { bolt--; if (bolt == 15) sfx(S_THUNDER); if (bolt > 12 || (bolt > 3 && bolt < 9)) st = 4; } }
+    if (!light_c) { light_c = 4+(vrnd() & 3); st = vrnd() & 3; light_st = st == 3 ? 0 : st; if (area == 4 || area == 7 || area == 8) light_st = 0; } light_c--; st = light_st;
+    switch (area) {
+      case 1: case 2: if (!bolt) { if (!(vrnd() | (vrnd() & (area == 1 ? 1 : 3)))) bolt = 16; } else { bolt--; if (bolt == 15) sfx(S_THUNDER); if (bolt > 12 || (bolt > 3 && bolt < 9)) st = 4; } break;
+      case 3: bolt++; st = bolt < 5 ? 2 : bolt > 178 && bolt < 222 ? 5 : 0; if (bolt == 178) sfx(S_STOMP); break;      /* lamps beside the line, and a tunnel */
+      case 4: if (dark || (cut_t < 50 && (cut_t & 9) == 1)) st = 5; break;
+      case 9: bolt++; st = (bolt & 63) < 6 || ((bolt & 63) > 12 && (bolt & 63) < 17) ? 2 : (bolt & 63) > 40 ? 1 : 0; break;               /* a heart beats somewhere */
+    }
   }
   room_light(st);
 }
