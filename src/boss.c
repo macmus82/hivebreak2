@@ -12,7 +12,7 @@ u8 boss_bar, mk_n, mk_x[6], mk_y[6], mk_t[6]; static u8 mk_k[6];
 typedef struct { u8 b; u16 p; u8 w, h, cx, cy, x0, y0, x1, y1, hp, pain, bite; } giant;      /* bite: parts that don't hurt to touch */
 #define GI(a) ART(FILM_##a), a##_W, a##_H, a##_CX, a##_CY, a##_X0, a##_Y0, a##_X1, a##_Y1
 static const giant gi[10] = { { GI(HARROWER), 106, 130, 1 }, { GI(UNDERTOW), 70, 120, 0 }, { GI(CHASER), 150, 120, 0 }, { GI(MATRON), 125, 130, 0 }, { GI(BLOOM), 130, 140, 1 },
-  { GI(SMELTER), 135, 140, 0 }, { GI(WALKER), 175, 140, 0 }, { GI(CLIMBER), 140, 130, 0 }, { GI(CALLER), 160, 140, 0 }, { GI(VOICE), 160, 130, 0 } };
+  { GI(SMELTER), 105, 140, 0 }, { GI(WALKER), 150, 140, 0 }, { GI(CLIMBER), 105, 130, 0 }, { GI(CALLER), 130, 140, 0 }, { GI(VOICE), 130, 130, 0 } };
 static const giant *G;
 
 /* where the giant can be hit follows the picture that can be seen. While it is stunned it is safe to touch */

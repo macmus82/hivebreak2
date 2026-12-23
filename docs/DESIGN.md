@@ -59,6 +59,27 @@ area hides one piece; only one of the ways through leads to it, and its sign is 
 - Tracked shots do normal damage. Hand-steered shots do half as much again and pierce.
 - Things in the room matter: fuel tanks, power lines, ice, water, presses, trains.
 
+## Near misses, storms, cover
+
+What bullet storms and cover shooters do well, in the shape of this game. One rule holds it together: *what is dangerous pays*.
+
+- **The small light.** An enemy shot only hurts in a box of 6 by 8 pixels round the chest (flames are wider). It lights up
+  while shots are near. A shot that comes within 13 pixels and misses counts once and gives 4 of the 240 points of the charge.
+- **What else charges it:** kills (3), every tenth kill in a row (20), a good reload (8), a perfect one (24), a kill with the cutter (24), gold
+  (2 each), a storm lived through (20), shots stopped by cover (2), shots on the way of a dodge (Cole 4, Mara 8).
+- **Skyfire.** SELECT with a full charge. A beam goes from alien to alien for two seconds, and all shots in the air turn to gold.
+  Alone the partner still jumps in; with two players it only strikes. In an empty room the charge is kept.
+- **Gold.** Shots that were called off. They hurt nobody, fly to the nearest marine and charge the next Skyfire.
+- **Storms.** Each giant has two, at 69 and 37 per cent of its health: two layers of volleys from a table of numbers (`sl` in `src/storm.c`), each with its own
+  turning, speed and way of aiming. It lasts 6 seconds on Easy, 8 on Hard. All parts can be hurt meanwhile. At the end, or when
+  it has been hurt enough, the giant breaks down and lies open.
+- **Captains.** The last wave of the strong rooms: one alien of the area with four times the health (twice for the largest) and a storm of its own.
+- **The cutter.** B with an alien in reach of the blade. It can't be used while the gun is jammed, so it is no way out of a bad reload. Both are safe: the alien
+  is held, the marine can't be hurt. About 80 damage in a third of a second, 40 to a giant.
+- **Cover.** Standing still behind something low for a twelfth of a second. It stops shots from that side only, not bites, and not while
+  firing. Every one of the 54 rooms has something to duck behind; the arenas have nothing. There is no button for it: stop, and it happens.
+- Shots in the giants' arenas are pink and blue, colours no arena has.
+
 ## Weapons
 
 Twelve, each kept for the whole campaign once found, each with three marks. Marks are bought with hive cores.
@@ -116,7 +137,8 @@ are safe to touch. All twelve weapons can beat all of them; short-armed ones do 
 | | HIVEBREAK | Target | Result |
 |---|---|---|---|
 | ROM | 512 KB, 125 KB used | up to 4 MB | 4 MB, 3.5 MB used |
-| Marine pictures | about 20 each | 700 or more each: legs and gun point separately, 16 gun directions, 6 running steps | 788 each |
+| Marine pictures | about 20 each | 700 or more each: legs and gun point separately, 16 gun directions, 6 running steps | 804 each |
+| Enemy shots at once | 20 | | 40 |
 | Marine size and colours | 16x16, 3 colours | 24x32, 6 colours | 24x32, 6 colours |
 | Alien kinds and pictures | 11 kinds, 2 to 4 each | 40 or more a kind, 8 directions | 21 kinds, 56 to 72 each, 1,496 in all |
 | Room art | 16x16 blocks repeated | every room a lit picture of its own, 60 or more | 64 |
@@ -124,39 +146,44 @@ are safe to touch. All twelve weapons can beat all of them; short-armed ones do 
 | Marks of the fight | none | blood and scorch stay on the floor; scenery breaks | done |
 | Largest boss | 48x48 of sprites | 128x80 or more, on the background layer, 40 or more steps | 160x120; 271 steps for ten giants, 20 to 44 each |
 | Weapons | 11, all bullets | 12 that move you differently, kept and improved | 12, three marks each |
-| Sound | four plain channels | sampled drums, roars, explosions and a suit voice | sampled drums, bass and guitar in every song, 15 samples, 12 spoken lines, 62 effects |
+| Sound | four plain channels | sampled drums, roars, explosions and a suit voice | sampled drums, bass and guitar in every song, 15 samples, 12 spoken lines, 69 effects |
 | Songs | 12 | 18 | 19 |
 | Story | 2 endings, few pictures | pictures for every step | 25 pictures, 9 pieces of evidence, 2 endings |
 | Areas and bosses | 7 and 6 | 9 and 9 | 9 and 10 |
-| Campaign, bot on Easy | 20 min | 45 min | 45 to 55 min |
+| Campaign, bot on Easy | 20 min | 45 min | 45 to 57 min |
 | Dropped video writes | about 400 in 70 s | 0 | 0 on SameBoy in every test, 0 on the Chromatic's own core |
 
 **Short of the target:** giants have 20 to 44 steps, not 40 or more each; memory in the cartridge was the limit. In the fullest
 fights up to 2 in 100 steps are not drawn (the game itself never slows down for one player; for two on a cable it runs at
-94 to 98 per cent of full speed). Nothing has been tried on a real console or over a real cable yet.
+93 to 99 per cent of full speed, in a storm with the Skyfire on top about 90). Nothing has been tried on a real console or over a real cable yet.
 
 **The giants, measured** (`test/area.py`, 16 tries each with the gear a player has by then, first try, bot): wins
 
 | | Harrower | Undertow | Chaser | Matron | Bloom | Smelter | Walker | Climber | Caller |
 |---|---|---|---|---|---|---|---|---|---|
-| Easy | 14 | 12 | 16 | 10 | 13 | 9 | 13 | 9 | 10 |
-| Hard | | 2 | | 5 | 8 | 3 | 8 | 6 | 6 |
+| Easy | 16 | 16 | 16 | 14 | 16 | 16 | 16 | 16 | 14 |
+| Hard | 16 | 13 | 16 | 15 | 15 | 10 | 12 | 7 | 10 |
+
+A fight takes about a minute (30 seconds to 3 minutes), two storms included.
 
 **Holding fire, measured** (`test/styles.sh`, five areas, rifle and breacher, up to the first defeat, 35 rooms):
 
 | How the bot plays | Easy: rooms cleared (two runs) | Hard |
 |---|---|---|
-| Bursts, dodges, swaps marines | 31, 32 | 24 |
-| The same, but fires until it jams and times the reload | 33, 33 | 19 |
-| Runs about with fire held, times the reload | 14, 18 | 8 |
-| Runs about with fire held | 9, 11 | 6 |
-| Runs about, hammers B in a jam | 7, 8 | 4 |
+| Bursts, dodges, swaps marines | 32, 35 | 35 |
+| The same, but fires until it jams and times the reload | 30, 35 | 27 |
+| Runs about with fire held, times the reload | 19, 24 | 18 |
+| Runs about with fire held | 12, 12 | 5 |
+| Runs about, hammers B in a jam | 9, 11 | 2 |
 | Stands still with fire held | 1, 1 | 0 |
+
+**The storms, proved** (`test/storm.py`): a bot that looks 48 steps ahead and never fires goes through all twenty on both difficulties and is not shot
+once. What still bites it is the brood of the Undertow and the Matron, which a player would shoot.
 
 ## How it works inside
 
 **ROM.** 4 MB, MBC5, bank numbers fit in one byte. Code in the first 32 banks is compiled. Everything else (pictures,
-sound) is written straight into banks by the Python tools and joined to the ROM after linking. Code uses banks 0 to 11,
+sound) is written straight into banks by the Python tools and joined to the ROM after linking. Code uses banks 0 to 12,
 art and sound banks 32 to 249.
 
 **Pictures come from the cartridge every frame.** Every figure owns a few tiles in video memory; when its picture

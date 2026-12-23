@@ -1,5 +1,6 @@
 """Films real play, picture and sound: film.py <out.mp4> <clip>...
-clip = area:seed:skip:seconds[:weapon,weapon[:boss][:quick]]  or  title:seconds  or  story:picture:seconds   (skip: seconds of play before the camera runs)"""
+clip = area:seed:skip:seconds[:weapon,weapon[:boss][:quick][:storm][:charge]]  or  title:seconds  or  story:picture:seconds   (skip: seconds of play before the camera runs;
+storm, storm2: the giant is brought to its first or second storm when the camera starts; charge: the Skyfire is ready)"""
 import subprocess, sys, tempfile, wave
 from bot import *
 R = 48000; FPS = 8388608/2/70224
@@ -19,8 +20,10 @@ def film(c, path):
             g.set('hud_new', 1)
         b = Bot(g, seed, 'quick' if 'quick' in q else 'good')
         for _ in range(int(float(q[2])*60)): care(g); b.play(1)
+        if 'charge' in q: g.set('charge', 240)
+        if 'storm' in q or 'storm2' in q: two = 'storm2' in q; g.set('storms', int(two)); v = (g.get('bo_max') | g.get('bo_max', 1) << 8)*(36 if two else 68)//100; g.set('bo_hp', v & 255); g.set('bo_hp', v >> 8, 1)
     n = int(sec*FPS); buf = np.zeros((int(R*(sec+2)), 2), np.int16)
-    p = subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '160x144', '-r', f'{FPS}', '-i', '-', '-vf', 'scale=960:864:flags=neighbor', '-c:v', 'libx264', '-crf', '24', '-preset', 'slow', '-pix_fmt', 'yuv420p', path+'.v.mp4'], stdin=subprocess.PIPE)
+    p = subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '160x144', '-r', f'{FPS}', '-i', '-', '-vf', 'scale=640:576:flags=neighbor', '-c:v', 'libx264', '-crf', os.environ.get('CRF', '30'), '-preset', 'slow', '-pix_fmt', 'yuv420p', path+'.v.mp4'], stdin=subprocess.PIPE)
     L.m_aud(g.m, buf.ctypes.data, len(buf))
     for _ in range(n):
         if b: care(g); g.run(1, b.think() if g.get('wy') == 128 else '')
