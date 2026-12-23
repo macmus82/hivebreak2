@@ -6,7 +6,7 @@
 u16 mtick; u8 st_on, st_bank; u16 st_p, st_n; u8 nx_on, nx_bank; u16 nx_p, nx_n; u8 fx_bank; u16 fx_p, fx_n; u8 wav_on;      /* st_, nx_: five bytes in this order after the flag */
 u8 song_now, mus_on = 1, sfx_on = 1;
 #define NQ 6
-static u8 sq_[NQ], sq_w, sq_r;                                /* sounds asked for */
+u8 sq_[NQ], sq_w, sq_r;                                /* sounds asked for */
 static const u8 *t_p, *z_p, *tp0; static u8 t_w, t_pr, z_w, z_pr, x_pr;      /* tone and noise sounds: place, frames left, importance */
 typedef struct { const u8 *p; u8 n, note, v, f, ar, trig; u16 fr; } voice_t;
 static voice_t c1, c2, c4;
