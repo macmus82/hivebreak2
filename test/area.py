@@ -1,5 +1,5 @@
 """A bot plays one whole area alone, six rooms and the giant, with the gear a player would have by then and no help.
-usage: area.py area seed easy|hard [style] [boss] [w=A,B m=N] [out=png] [max=frames]    prints one line of numbers"""
+usage: area.py area seed easy|hard [style] [boss] [once] [w=A,B m=N] [out=png] [max=frames]    prints one line of numbers"""
 import sys, time
 from bot import *
 t0 = time.time(); area, seed, hard = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3] == 'hard'; opt = sys.argv[4:]; val = lambda n, d: next((o.split('=')[1] for o in opt if o.startswith(n+'=')), d)
@@ -40,6 +40,7 @@ while T < N:
     if hp is not None and h < hp: hurt += hp-h
     hp = h; c = g.get('cur'); swaps += c != pc; pc = c
     if g.get('deaths') != deaths: deaths = g.get('deaths'); cur = None; hp = None
+    if deaths and 'once' in opt: res = 'fell'; break
     if T % 3000 == 0 and val('out', ''): ims.append(g.shot())
 if cur: rooms.append((cur, T-f0, hurt))
 w = [g.get('pl', i, 'wpn') for i in (0, 1)]

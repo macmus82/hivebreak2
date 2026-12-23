@@ -69,11 +69,11 @@ else:
             set_(DOWN)
             both(420); alone('both down')
         elif what == 'cut-armoury':
-            set_([('area', 1, 0, None), ('depth', 4, 0, None)]); set_([('gst', 3, 0, None), ('pl', 5 << 8, 0, 'y')])
+            set_([('area', 1, 0, None), ('depth', 5, 0, None)]); set_([('gst', 3, 0, None), ('pl', 5 << 8, 0, 'y')])
             for _ in range(250):                             # the giant, the story, the armoury (its song tells)
                 both(12)
                 if a.get('song_now') == 15: break
-                if IN(): set_([('pl', 6, i, 'hp') for i in (0, 1)]+([('bo_on', 0, 0, None), ('gst', 3, 0, None)] if a.get('task') == 5 and a.get('depth') == 5 else []))
+                if IN(): set_([('pl', 6, i, 'hp') for i in (0, 1)]+([('bo_on', 0, 0, None), ('gst', 3, 0, None)] if a.get('task') == 5 and a.get('depth') == 6 else []))
                 else: tap('a')
             ck('in the armoury', a.get('song_now') == 15 and b.get('song_now') == 15); both(120); tap('a', 'r', 40); alone('in the armoury')
 pair(); print('ok' if not bad else 'FAILED '+str(bad), round(time.time()-t0, 1), 's'); sheet(I, 4, out, 1)

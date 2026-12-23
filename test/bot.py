@@ -7,7 +7,7 @@ REACH = [130, 52, 46, 70, 150, 110, 130, 46, 90, 130, 70, 44]       # how near e
 
 
 class Bot:
-    """style: 'good' bursts, dodges and flanks; 'hold' only holds fire and stands; 'run' holds fire and runs about"""
+    """style: 'good' bursts, dodges and flanks; 'hold' stands and holds fire while anything lives; 'run' holds fire and runs about"""
     def __init__(s, g, seed=1, style='good', pad=0): s.g = g; s.seed = seed; s.r = random.Random(seed); s.style = style; s.t = 0; s.dir = (0, 0); s.hold = 0; s.busy = 0; s.keys = ''; s.pad = pad; s.stuck = 0; s.old = (0, 0); s.goal = None; s.quiet = s.sum = 0; s.reach = 140; s.w = 0
     ATT = (3, 4, 5, 6, 7)
     def me(s): return s.g.get('cur')
@@ -54,7 +54,7 @@ class Bot:
     def think(s):
         g = s.g; s.t += 1; i = s.me(); x, y = g.get('pl', i, 'x') >> 8, g.get('pl', i, 'y') >> 8; A = s.aliens()
         s.reach = REACH[g.get('pl', i, 'wpn')]
-        if s.style == 'hold': return 'b'
+        if s.style == 'hold' and A: s.keys = ''; return 'b'
         if s.t % 4 == 1 or not s.keys:
             best = None; go = s.aims(x, y); go = go and s.path(x, y, *go)
             S = [(g.get('sh', k, 'x') >> 8, g.get('sh', k, 'y') >> 8, g.get('sh', k, 'vx')/16, g.get('sh', k, 'vy')/16) for k in range(24) if g.get('sh', k, 'k')]

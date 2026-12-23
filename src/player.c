@@ -88,7 +88,7 @@ FN void fire(void) {
   if (hand) dmg += (dmg+1) >> 1;
   muzzle(); M.cool = w_gap[M.wpn];
   switch (M.wpn) {
-    case W_RIFLE: b = shoot_b(B_TRACE, gx, gy, g+(M.trig > 40 ? (rnd() & 3)-1 : 0), 96, 34, fr ? dmg+(dmg >> 1)+1 : dmg); b->hits = hand; bang(2); M.kick = 2; sfx(fr ? S_RIFLE2 : S_RIFLE); break;
+    case W_RIFLE: b = shoot_b(B_TRACE, gx, gy, g+(M.trig > 40 ? (rnd() & 2)-1 : 0), 96, 34, fr ? dmg+(dmg >> 1)+1 : dmg); b->hits = hand; bang(2); M.kick = 2; sfx(fr ? S_RIFLE2 : S_RIFLE); break;
     case W_BREACH: for (i = 0; i != 6+M.mk; i++) { b = shoot_b(B_PELLET, gx, gy, g+(rnd() & 15)-7, 76+(rnd() & 31), 9+(rnd() & 3), dmg); b->hits = hand; }
       bang(4); M.px = -(SX(g) >> 3); M.py = -(SY(g) >> 3); M.kick = 4; flash(3, 2); quake(3); sfx(S_BREACH); break;
     case W_DRAGON: b = shoot_b(B_FLAME, gx, gy, g+(rnd() & 7)-3, 46, 16+M.mk*2, dmg); if (b) b->hits = 9; if (!(M.trig & 3)) sfx(S_FLAME); break;
@@ -97,7 +97,7 @@ FN void fire(void) {
     case W_SAW: if (mine(B_SAW) > (M.mk >> 1)) { M.cool = 2; return; } b = shoot_b(B_SAW, gx, gy, g, 60+M.streak*6, 200, dmg+M.streak*2); b->hits = 5; sfx(S_SAW); break;
     case W_SING: for (i = 0, b = bu; i != NB; i++, b++) if (b->k == B_BALL && b->own == mi) { b->t = 1; M.cool = 14; return; }
       b = shoot_b(B_BALL, gx, gy, g, 22, 110, dmg); sfx(S_BALL); bang(3); break;
-    case W_THRESH: i = M.trig >> 3; M.cool = i > 6 ? 2 : 8-i; b = shoot_b(B_TRACE, gx, gy, g+(rnd() & 7)-3, 100, 30, dmg); b->hits = hand; bang(1); M.kick = 1; sfx(S_THRESH); break;
+    case W_THRESH: i = M.trig >> 3; M.cool = i > 6 ? 2 : 8-i; b = shoot_b(B_TRACE, gx, gy, g+(rnd() & 7)-3-(rnd() & 1), 100, 30, dmg); b->hits = hand; bang(1); M.kick = 1; sfx(S_THRESH); break;
     case W_STICK: if (mine(B_STICK) > 5) { M.cool = 2; return; } shoot_b(B_STICK, gx, gy, g, 56, 22, dmg); sfx(S_LOB); break;
     case W_EDGE: M.act = A_DASH; M.t = 0; M.ddir = 128 | g; M.inv = 14; sfx(S_EDGE); break;
   }
