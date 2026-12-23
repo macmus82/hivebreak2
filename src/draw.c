@@ -72,7 +72,7 @@ void draw(void) BANKED {
   camera(); on = 0; rot = (rot+5) & 15;
   marine_show(cur); if (co) marine_show(cur^1);
   if (!(tick & 1)) target_show();
-  shot_t = tick & 4 ? T_ACID0 : T_ACID1; shots_draw();
+  shot_t = tick & 4 ? T_ACID0 : T_ACID1; fire_t = tick & 8 ? T_FLAME0 : T_FLAME1; shots_draw();
   aliens_draw(); bullets_show(); bullets_draw(); items_show(); helpers_show(); fx_draw(); if (big_n) fx_show();
   if (tick & 1) target_show();
 }

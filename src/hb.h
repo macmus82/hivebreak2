@@ -61,6 +61,7 @@ i8 mul6(i8 s, u8 k);                               /* s*k/64 */
 /* ---------------------------------------------------------------- pads */
 #define J_A_ 16
 extern u8 pad[2], pad0[2], hit[2], let[2];         /* held, held before, just pressed, just let go; by player */
+extern u8 lead;                                    /* the marine everyone thinks about: the one in play, or player 1 of two */
 extern u8 co, me;                                  /* two consoles; which player this one is */
 
 /* ---------------------------------------------------------------- marines */
@@ -86,13 +87,14 @@ typedef struct {                                             /* 32 bytes; src/fa
   u8 an, shown, r, flags, at, tile, sz, pal;                 /* at: colours, 0 = not drawn */
   u8 flash, stun, burn, cold, shock, a, b, c, tag, cell, want, d;
 } alien;
-extern alien __at(0xC700) en[NE]; extern u8 en_n;
+extern alien __at(0xC700) en[NE]; extern u8 en_n, apal[3], dark; void aliens_clear(void) BANKED;
 #define F_PLATE 1                                            /* nothing gets through the front */
 #define F_FLY   2
 #define F_HEAVY 4
 #define F_GHOST 8                                            /* can't be hit now */
 #define F_BOSS  16
 #define F_MACH  32
+#define F_HID   64                                         /* only a shimmer, or under the ground */
 #define K_GIANT 200                                         /* a part of a giant: only a place to hit */
 
 /* ---------------------------------------------------------------- shots */
@@ -145,7 +147,7 @@ extern u8 camx, camy, room_bank, light_st, light_t, shake, gate, area, hard, slo
 u8 mt_get(u16 at); void mt_set(u16 o, u8 t, u8 a); void wcopy(u16 from, u16 to, u8 n16); void film_lay(void); extern u8 arena;
 void room_load(u8 n) BANKED; void room_step(void) BANKED; void gates_set(u8 shut) BANKED; void room_light(u8 st) BANKED; void flash(u8 st, u8 t);
 void prop_hit(u8 c, u8 dmg) BANKED; void splat(u8 x, u8 y) BANKED; void flow_step(void) BANKED;
-extern u8 hitwall, sh_ev, bu_ev, fl_page, fl_go, fl_h, fl_t, rot, shx, shy, shot_t; extern u8 __at(0xDC00) fq[256];
+extern u8 hitwall, sh_ev, bu_ev, fl_page, fl_go, fl_h, fl_t, rot, shx, shy, shot_t, fire_t; extern u8 __at(0xDC00) fq[256];
 #define flow ((u8 *)((u16)(fl_page ^ 1) << 8))             /* the finished map: which way to go from each cell */
 void bullets_fly(void); void shots_fly(void); void alien_go(void *e); void aliens_move(void); void aliens_touch(void); void copy32(const void *from, void *to);
 extern u8 __at(0xC430) et[16];        /* reach of the aliens that bite now */ void flow_run(void); void aliens_draw(void); void bullets_draw(void); void shots_draw(void);

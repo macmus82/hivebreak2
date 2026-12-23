@@ -981,6 +981,8 @@ void shots_draw(void) __naked NONBANKED {
     ld d, #0xC0
     ld a, (_shot_t)
     ldh (0xC4), a
+    ld a, (_fire_t)
+    ldh (0xC7), a
     ld hl, #0xC500
     ld b, #24
 1$:
@@ -1013,7 +1015,13 @@ void shots_draw(void) __naked NONBANKED {
     ldh a, (0xC6)
     ld (de), a
     inc e
+    ld l, c
+    ld a, (hl)             ; two is fire on the ground, the rest are drops
+    cp a, #2
     ldh a, (0xC4)
+    jr nz, 4$
+    ldh a, (0xC7)
+4$:
     ld (de), a
     inc e
     ld a, #7
@@ -1035,7 +1043,7 @@ void shots_draw(void) __naked NONBANKED {
     ret
   __endasm;
 }
-u8 shot_t;
+u8 shot_t, fire_t;
 
 /* ---------------------------------------------------------------- giants: work RAM bank 2 */
 /* copies n16 times 16 bytes inside bank 2 */

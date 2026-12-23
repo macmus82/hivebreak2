@@ -2,7 +2,7 @@
 #include "hb.h"
 #include "snd.h"
 /* The room: loading its picture, its light, gates, things that break, stains, the way to the marines, and who comes in. */
-u8 camx, camy, room_bank, light_st, light_t, shake, gate, area, hard, slow_t, stop_t, arena;
+u8 camx, camy, room_bank, light_st, light_t, shake, gate, area, dark, hard, slow_t, stop_t, arena;
 u8 room_n, room_shut, wave_left, wave_t; u8 spawn_q[16], spawn_n, spawn_t;
 static u8 sqx[8], sqy[8], sq_n;                               /* waiting stains: one is made each frame */
 static u8 light_now, light_c, pr_n, pr_c[24], pr_h[24], brk[8], brk_n, boom_q[4], boom_n, boom_t, bolt;
@@ -98,8 +98,8 @@ void flow_step(void) BANKED {
   if (fl_rest) { fl_rest--; return; }
   if (fl_was) { fl_was = 0; memset((u8 *)((u16)fl_page << 8), 255, 112); return; }                   /* wiping the old map takes two turns */
   w = (u8 *)((u16)fl_page << 8); memset(w+112, 255, 112);
-  q = pl+cur; c = (PYH(q) & 0xF0) | (PXH(q) >> 4); fq[0] = c; w[c] = 8; fl_h = 0; fl_t = 1; fl_go = 1;
-  if (co && pl[cur^1].act < A_DOWN) { q = pl+(cur^1); c = (PYH(q) & 0xF0) | (PXH(q) >> 4); if (w[c] == 255) { w[c] = 8; fq[1] = c; fl_t = 2; } }
+  q = pl+lead; c = (PYH(q) & 0xF0) | (PXH(q) >> 4); fq[0] = c; w[c] = 8; fl_h = 0; fl_t = 1; fl_go = 1;
+  if (co && pl[lead^1].act < A_DOWN) { q = pl+(lead^1); c = (PYH(q) & 0xF0) | (PXH(q) >> 4); if (w[c] == 255) { w[c] = 8; fq[1] = c; fl_t = 2; } }
 }
 
 /* ---------------------------------------------------------------- each frame */
@@ -123,7 +123,7 @@ FN void spawns(void) {
   u8 n = 10, c, x, y, d; if (!spawn_n) return; if (spawn_t) { spawn_t--; return; }
   if (en_n > 11) return;
   while (n) {
-    n--; c = rnd(); if (c > 223 || cm[c]) continue; x = (c << 4)+8; y = (c & 0xF0)+10; d = dist8(x, y, PXH(pl+cur), PYH(pl+cur)); if (d < 60 || d > 150) continue;
+    n--; c = rnd(); if (c > 223 || (spawn_q[spawn_n-1] == K_EEL ? (cm[c] & 3) != C_WALK : cm[c])) continue; x = (c << 4)+8; y = (c & 0xF0)+10; d = dist8(x, y, PXH(pl+lead), PYH(pl+lead)); if (d < 60 || d > 150) continue;
     if (alien_new(spawn_q[spawn_n-1], x, y) == 255) return; spawn_n--; spawn_t = 10; sfx(S_SPAWN); return;
   }
 }

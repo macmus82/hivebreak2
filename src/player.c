@@ -2,7 +2,7 @@
 #include "hb.h"
 #include "snd.h"
 /* The two marines: running, aiming, dodging, tagging, and what each of the twelve weapons does. */
-marine pl[2]; u8 cur, combo, combo_t; helper hp_[2];
+marine pl[2]; u8 cur, lead, combo, combo_t; helper hp_[2];
 static marine M; static u8 mi, k, h, l, d8, x, y, cx, cy;       /* the marine being moved; pads; feet; middle */
 static const u8 dpad[16] = { 255,6,2,255, 4,5,3,255, 0,7,1,255, 255,255,255,255 };
 static const i16 runx[2][8] = { { 0,-226,-320,-226,0,226,320,226 }, { 0,-272,-384,-272,0,272,384,272 } };
@@ -52,7 +52,7 @@ FN bullet *shoot_b(u8 kind, u8 bx, u8 by, u8 ang, u8 v, u8 t, u8 dmg) {
 FN u8 pick(u8 skip) {
   u8 i, b = 255, d, r = 255; alien *e = en;
   for (i = 0; i != NE; i++, e++) {
-    if (!er[i] || (e->flags & F_GHOST)) continue;
+    if (!er[i] || (e->flags & (F_GHOST | F_HID))) continue;
     if ((u8)(ex[i]-camx) > 164 || (u8)(ey[i]-camy) > 132) continue;
     d = dist8(cx, cy, ex[i], ey[i]); if (e->tag) d = d > 155 ? 254 : d+100; if (i == skip) d = d > 130 ? 254 : d+124;
     if (d < b && see(cx, cy+7, ex[i], ey[i]+4)) { b = d; r = i; }
@@ -137,7 +137,7 @@ FN void aim(void) {
   hand = M.steer == 1; trig = hand || (k & J_B);
 
   /* B: the gun finds its own target. Let go and press again: the next one */
-  if (M.tgt != 255 && (!er[M.tgt] || (en[M.tgt].flags & F_GHOST))) M.tgt = 255;
+  if (M.tgt != 255 && (!er[M.tgt] || (en[M.tgt].flags & (F_GHOST | F_HID)))) M.tgt = 255;
   if (!hand && trig) {
     if ((h & J_B)) { M.last = M.gap < 50 ? M.last : 255; M.tgt = pick(M.last); }
     else if ((M.tgt == 255 && !(tick & 3)) || !((tick+mi) & 31)) { if (M.tgt == 255 || !see(cx, cy+7, ex[M.tgt], ey[M.tgt]+4)) M.tgt = pick(255); }
@@ -247,5 +247,5 @@ void marines_step(void) BANKED {
     marine *o = pl+(was^1); load(was); marine_step(); store();
     if (cur == was && o->act == A_OUT && o->hp && o->hp < o->hpmax && ++o->t == 0 && ++o->step > 4) { o->step = 0; o->hp++; hud_new = 1; }      /* the one who rests heals slowly */
   }
-  helpers();
+  lead = co ? 0 : cur; helpers();
 }

@@ -77,7 +77,7 @@ FN void choose(void) {
   if (r < 90 || !mood) { mood = 2; begin(B_SPIT, q_spit); sfx(S_ROAR); } else begin(B_SLAM, px < bx ? q_slamL : q_slamR);
 }
 void boss_step(void) BANKED {
-  u8 r, x, y; marine *q = pl+cur;
+  u8 r, x, y; marine *q = pl+lead;
   if (!bo_on) return;
   if (co) { u8 o = pl[0].act >= A_DOWN || (pl[1].act < A_DOWN && dist8(bx, by, PXH(pl+1), PYH(pl+1)) < dist8(bx, by, PXH(pl), PYH(pl))); q = pl+o; }
   px = PXH(q); py = PYH(q); bx = (bo_sx << 3)+72; by = (bo_sy << 3)+60;
