@@ -1,6 +1,7 @@
 #pragma bank 8
 #include "hb.h"
 #include "snd.h"
+#include "ui.h"
 #include "boss.h"
 /* The giants. Their pictures are laid into the room's map, first out of sight and then in one go. This file has what they
    share, and the first of them; the others are in boss2.c and boss3.c. */
@@ -74,7 +75,7 @@ void boss_hit(u8 p, u8 dmg, u8 ang, u8 how) BANKED {
   if (!m) { if (!(how & H_ALL)) { if (!(tick & 3)) fx_new(X_SPARK, ex[p]-(SX(ang) >> 2), ey[p]-(SY(ang) >> 2), 5, 0); sfx(S_CLINK); return; } dmg >>= 1; }
   else if (m == 1) dmg = (dmg+1) >> 1; else if (m == 3) dmg += dmg >> 1; else if (m == 4) dmg += dmg;
   if (!dmg) dmg = 1; if (m > 1) pain += dmg; if (m == 3) pain += dmg;
-  if (!(how & H_FIRE) || !(tick & 7)) { sfx(S_HIT); if (!flashing && !light_now) flashing = 9; }      /* not more often than that: nobody wants a strobe */
+  if (!(how & H_FIRE) || !(tick & 7)) { sfx(S_HIT); if (!flashing && !light_now && (opt & O_FLASH)) flashing = 9; }      /* not more often than that: nobody wants a strobe */
   bo_hp -= dmg; if (bo_hp < 0) bo_hp = 0;
   b = (u16)((u16)bo_hp*11 >> 2)/(u8)((u16)bo_max >> 4); if (b > 44) b = 44; if (!b && bo_hp) b = 1; if (b != boss_bar) { boss_bar = b; hud_new = 1; }
   if (!bo_hp) { ghost(1); bev = 2; st = B_DIE; if (who != 8) song(0); sfx(S_SHRIEK); quake(20); flash(3, 6); slow_t = 60; }

@@ -119,7 +119,7 @@ extern helper hp_[2];
 extern u8 sign[NG];                                          /* what waits behind each gate (I_ names), 0 = nothing */
 extern u8 sp_x, sp_y, sp_r;                                  /* the ring to stand in, 0 = none */
 extern u8 prog;                                              /* how far the task is, 0-44; 255 = no bar */
-extern u16 cores, owned, logs; extern u8 marks[12], diff, depth, got;      /* what the marines have gathered; got: a prize was just picked up */
+extern u16 cores, owned, logs, kills; extern u8 marks[12], diff, depth, got;      /* what the marines have gathered; got: a prize was just picked up */
 
 extern u8 wx_dx, wx_dy, wx_t, wx_a, wx_n; void weather_draw(void);
 extern u8 it_n, gate_open;                                    /* things lying about; signs are up */

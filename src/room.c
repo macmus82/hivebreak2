@@ -1,6 +1,7 @@
 #pragma bank 5
 #include "hb.h"
 #include "snd.h"
+#include "ui.h"
 /* The room: loading its picture, its light, gates, things that break, stains, the way to the marines, and who comes in. */
 u8 camx, camy, room_bank, light_st, light_t, shake, gate, area, dark, hard, slow_t, stop_t, arena;
 u8 room_n, room_shut, wave_left, wave_t; u8 spawn_q[16], spawn_n, spawn_t;
@@ -151,5 +152,5 @@ void room_step(void) BANKED {
       case 9: bolt++; st = (bolt & 63) < 6 || ((bolt & 63) > 12 && (bolt & 63) < 17) ? 2 : (bolt & 63) > 40 ? 1 : 0; break;               /* a heart beats somewhere */
     }
   }
-  room_light(st);
+  room_light((opt & O_FLASH) || (st != 3 && st != 4) ? st : 0);
 }

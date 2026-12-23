@@ -1,5 +1,6 @@
 #include "hb.h"
 #include "snd.h"
+#include "ui.h"
 /* HIVEBREAK 2. This file never leaves the first bank: interrupts, copies, small helpers. */
 u8 __at(0xC000) oam[160]; u8 __at(0xC100) vqb[256]; u8 __at(0xC200) bgp[64]; u8 __at(0xC240) obp[64]; u8 __at(0xC280) hudb[64]; u8 __at(0xC2C0) mqb[64];
 u8 __at(0xC300) cm[256]; u8 __at(0xC400) ex[16]; u8 __at(0xC410) ey[16]; u8 __at(0xC420) er[16];
@@ -442,8 +443,8 @@ void fx_clear(void) NONBANKED { memset(fx, 0, sizeof(effect)*NF); big_n = 0; }
 static u8 cells[64];                                  /* pieces of video memory for figures that come and go */
 u8 cell_get(u8 n) NONBANKED { u8 i, k = 0; for (i = 0; i != 64; i++) { k = cells[i] ? 0 : k+1; if (k == n) { k = i+1-n; while (n) { cells[i] = 1; i--; n--; } return k; } } return 255; }
 void cell_free(u8 c, u8 n) NONBANKED { while (n) { cells[c] = 0; c++; n--; } }
-void flash(u8 st, u8 t) NONBANKED { light_st = st; light_t = t; }
-void quake(u8 n) NONBANKED { if (shake < n) shake = n; }
+void flash(u8 st, u8 t) NONBANKED { if (!(opt & O_FLASH) && st < 5) return; light_st = st; light_t = t; }
+void quake(u8 n) NONBANKED { if (shake < n && (opt & O_SHAKE)) shake = n; }
 
 /* the room's map, kept in work RAM bank 2. Only registers and the stack may be used while that bank is in */
 u8 mt_get(u16 at) NONBANKED { u8 v; SVBK_REG = 2; v = *(volatile u8 *)at; SVBK_REG = 1; return v; }

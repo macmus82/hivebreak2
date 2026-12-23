@@ -100,15 +100,15 @@ FN void chaser(void) {
 }
 
 /* ---------------------------------------------------------------- 4: the Matron. Needles, slashes, eggs; when she is hurt she puts out the light */
-#define MA(a) MATRON_##a
-static const u8 m_rise[] = { 0,40, MA(DIE)+2,10, MA(DIE)+1,8, MA(DIE),8, MA(IDLE),8, MA(THROW)+1,40, 255 };
-static const u8 m_idle[] = { MA(IDLE),7, MA(IDLE)+1,7, MA(IDLE)+2,7, MA(IDLE)+3,7, 255 };
-static const u8 m_throw[] = { MA(THROW),10, MA(THROW)+1,14, MA(THROW)+2,4, MA(THROW)+3,10, MA(THROW),6, MA(THROW)+1,10, MA(THROW)+2,4, MA(THROW)+3,12, 255 };
-static const u8 m_birth[] = { MA(BIRTH),12, MA(BIRTH)+1,14, MA(BIRTH)+2,26, MA(BIRTH)+3,16, 255 };
-static const u8 m_slash[] = { MA(SLASH),20, MA(SLASH)+1,4, MA(SLASH)+2,18, 255 };
-static const u8 m_vanish[] = { MA(THROW)+1,20, 0,60, MA(SLASH),18, MA(SLASH)+1,4, MA(SLASH)+2,22, 255 };
-static const u8 m_stun[] = { MA(STUN),10, MA(STUN)+1,10, MA(STUN)+2,10, MA(STUN),10, MA(STUN)+1,10, MA(STUN)+2,10, MA(STUN),10, MA(STUN)+1,10, MA(STUN)+2,10, MA(STUN),10, 255 };
-static const u8 m_die[] = { MA(STUN),20, MA(STUN)+1,20, MA(DIE),20, MA(DIE)+1,24, MA(DIE)+2,24, MA(DIE)+3,24, MA(DIE)+4,60, 255 };
+#define MN(a) MATRON_##a
+static const u8 m_rise[] = { 0,40, MN(DIE)+2,10, MN(DIE)+1,8, MN(DIE),8, MN(IDLE),8, MN(THROW)+1,40, 255 };
+static const u8 m_idle[] = { MN(IDLE),7, MN(IDLE)+1,7, MN(IDLE)+2,7, MN(IDLE)+3,7, 255 };
+static const u8 m_throw[] = { MN(THROW),10, MN(THROW)+1,14, MN(THROW)+2,4, MN(THROW)+3,10, MN(THROW),6, MN(THROW)+1,10, MN(THROW)+2,4, MN(THROW)+3,12, 255 };
+static const u8 m_birth[] = { MN(BIRTH),12, MN(BIRTH)+1,14, MN(BIRTH)+2,26, MN(BIRTH)+3,16, 255 };
+static const u8 m_slash[] = { MN(SLASH),20, MN(SLASH)+1,4, MN(SLASH)+2,18, 255 };
+static const u8 m_vanish[] = { MN(THROW)+1,20, 0,60, MN(SLASH),18, MN(SLASH)+1,4, MN(SLASH)+2,22, 255 };
+static const u8 m_stun[] = { MN(STUN),10, MN(STUN)+1,10, MN(STUN)+2,10, MN(STUN),10, MN(STUN)+1,10, MN(STUN)+2,10, MN(STUN),10, MN(STUN)+1,10, MN(STUN)+2,10, MN(STUN),10, 255 };
+static const u8 m_die[] = { MN(STUN),20, MN(STUN)+1,20, MN(DIE),20, MN(DIE)+1,24, MN(DIE)+2,24, MN(DIE)+3,24, MN(DIE)+4,60, 255 };
 static const u8 pm_shut[6] = { 2,2,1,1,1,1 }, pm_open[6] = { 4,3,2,2,2,1 };
 FN void m_rest(void) { soft(pm_shut); begin(B_IDLE, m_idle); }
 FN void cut(void) { sfx(S_EDGE); near_hit(bx+(bo_m ? 26 : -26), by+20, 40, 2); near_hit(bx, by+24, 34, 1); spray(bx, by+16, rage ? 7 : 5, 6, 40); }
@@ -116,7 +116,7 @@ FN void matron(void) {
   u8 r;
   HURT(m_stun, m_die) if (st == B_STUN || st == B_DIE) { soft(pm_open); dark = 0; }
   if (st == B_DIE) { finish(); return; }
-  if (st == B_MOVE) { if (stride(MA(GLIDE))) m_rest(); return; }
+  if (st == B_MOVE) { if (stride(MN(GLIDE))) m_rest(); return; }
   if (i_ == 254) begin(B_RISE, m_rise);
   r = roll();
   switch (st) {

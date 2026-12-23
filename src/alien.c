@@ -64,7 +64,7 @@ FN void die(u8 i, u8 ang) {
     sfx(a->sz > Z_M ? S_BIGGORE : S_GORE);
   }
   if (a->cold > 90) { bullet *b = bu; u8 k = 0; sfx(S_SHATTER); for (n = 0; n != NB && k < 6; n++, b++) if (!b->k) { b->k = B_SHARD; b->x = (u16)bx << 8; b->y = (u16)by << 8; b->vx = SX(k*11+5); b->vy = SY(k*11+5); b->t = 14; b->dmg = 12; b->own = lead; b->hits = 1; b->last = i; b->a = k*11+5; b->tile = T_SHARD; b->at = 4; b->ev = 0; k++; } }
-  if (combo < 99) combo++; combo_t = 150; hud_new = 1; n = a->kind; gone(i);
+  if (combo < 99) combo++; kills++; combo_t = 150; hud_new = 1; n = a->kind; gone(i);
   if (n == K_SAPPER) later(bx, by, 0); else if (n == K_PUFFER) later(bx, by, 1); else if (n == K_HUSK && rnd() < 70) alien_new(K_MITE, bx, by+6);
   if (n != K_SAPPER) drop(bx, by);
 }
