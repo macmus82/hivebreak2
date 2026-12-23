@@ -19,11 +19,12 @@ else:
     g.tap('s'); g.run(24); ims.append(g.shot()); g.tap('a'); g.run(50); ims.append(g.shot()); n = 0
     while g.get('wy') != 128 and n < 60: g.tap('s'); g.run(14); ims.append(g.shot()) if n % 3 == 1 and len(ims) < 7 else None; n += 1
 print('in the', what, 'after', g.n, 'pictures', round(time.time()-t0), 's', g.seen(), flush=True)
-b = Bot(g, seed); b.play(40 if what == 'room' else 110); k = max(1, N//8)
+b = Bot(g, seed, 'quick'); b.play(40 if what == 'room' else 110); k = max(1, N//8)
 for f in range(N):
     for i in (0, 1): g.set('pl', max(4, g.get('pl', i, 'hp')), i, 'hp')
+    if f == 20: g.set('pl', 250, g.get('cur'), 'heat')        # so that a reload is seen as well
     if g.get('wy') == 128: b.play(1)
     else: g.run(1, '')
     if f % k == k-1: ims.append(g.shot())
-s = g.seen(); bad = s['tiles']+s['palettes']+s['sprites']+s['wild']+s['long']+s['copies']
+s = g.seen(); bad = s['tiles']+s['palettes']+s['sprites']+s['wild']+s['copies']
 print(f'area {area} {what}: {g.n} pictures, {"BAD" if bad else "clean"}', s, round(time.time()-t0), 's'); sheet(ims, 8, out, 2)

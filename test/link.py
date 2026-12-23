@@ -1,6 +1,7 @@
 """Two consoles, one cable: connect through the menus, a bot on each side, and compare the whole simulation at every step.
-usage: link.py seed ppm frames out.png [camp|stand|rush] [god] [swap] [hard] [area=N] [cut=N] [down] [skip]
-ppm: how far the second console's crystal is off; cut: pull the cable after so many frames; down: one lies down and is lifted; skip: rooms open by themselves"""
+usage: link.py seed ppm frames out.png [camp|stand|rush] [god] [swap] [hard] [area=N] [cut=N] [down] [skip] [quick]
+ppm: how far the second console's crystal is off; cut: pull the cable after so many frames; down: one lies down and is lifted; skip: rooms open by themselves;
+quick: both fire until the gun runs hot and time their reloads"""
 import sys, time
 from bot import *
 t0 = time.time(); seed, ppm, N, out = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]; opt = sys.argv[5:]; val = lambda n, d=0: next((int(o.split('=')[1]) for o in opt if o.startswith(n+'=')), d)
@@ -50,7 +51,7 @@ def state(g):
 def unify(g):                                                # frames of the game counted since the link, from the byte that wraps
     t = g.sn[g.ad('tick')-0xC000]; g.tk = getattr(g, 'tk', t); g.tk += (t-g.tk) & 255; return g.tk
 if 'watch' in opt: a.watch(at='_frame')
-A, B = Bot(a, seed), Bot(b, seed+50); A.me = lambda: a.get('cur'); B.me = lambda: b.get('cur'); hist = {}; cmp_ = diff = 0; f = 0; f0 = a.get('tick'); snap = 0; gf = vf = ff = fv = 0; cut = val('cut'); lifted = down = None; rooms = set(); lost = 0; seen_tk = [None, None]; IN = lambda g: g.get('wy') == 128; menus = 0; ended = 0; skipT = godT = 0; mute = -1; until = val('until'); left = giants = 0; rk = random.Random(seed); quits = 0
+A, B = [Bot(q, z, 'quick' if 'quick' in opt else 'good') for q, z in ((a, seed), (b, seed+50))]; A.me = lambda: a.get('cur'); B.me = lambda: b.get('cur'); hist = {}; cmp_ = diff = 0; f = 0; f0 = a.get('tick'); snap = 0; gf = vf = ff = fv = 0; cut = val('cut'); lifted = down = None; rooms = set(); lost = 0; seen_tk = [None, None]; IN = lambda g: g.get('wy') == 128; menus = 0; ended = 0; skipT = godT = 0; mute = -1; until = val('until'); left = giants = 0; rk = random.Random(seed); quits = 0
 P = np.zeros(0x400000, np.uint32); pst = 0; L.m_prof2.argtypes = (vp, vp, C.c_void_p, C.c_int, C.c_int, C.c_int); pover = val('over')/100
 if 'diary' in opt:
     DN = [n for n in ('frame', 'half', 'link_pads', 'pop', 'step', 'draw', 'spent', 'hud_step') if '_'+n in a.sym]; DB = np.zeros((400000, 4), np.int32); L.m_diary.argtypes = (vp, vp, C.c_void_p, C.c_int, C.c_void_p, C.c_int); L.m_diary(a.m, b.m, np.array([a.sym['_'+n] for n in DN], np.int32).ctypes.data, len(DN), DB.ctypes.data, 400000)
@@ -112,6 +113,7 @@ if 'prof' in opt:
     for k, p in sorted(T_.items(), key=lambda x: -x[1])[:val('top', 34)]: print(f'{p/max(pst, 1)/1404.48:6.1f}  {k}')
     sys.exit()
 if 'diary' in opt: np.save(out+'.npy', DB[:L.m_diary_n()]); print(DN)
+if 'quick' in opt: print('timed reloads', A.done[0], B.done[0]); A.done[0] and B.done[0] or fail('nobody reloaded')
 if 'watch' in opt: print('frame use', a.busy(), a.seen()); print('held', w(a, 'skipped'), w(b, 'skipped'))
 if diff or not (cmp_ or lost): fail('the two games differ')
 if 'down' in opt and lifted is None: fail(f'nobody was lifted (down at {down})')

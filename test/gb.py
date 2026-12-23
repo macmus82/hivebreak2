@@ -67,7 +67,7 @@ class GB:
         else: a += i
         for k in range(n): s.ram[a-0xC000+k] = v >> 8*k & 255
     def watch(s, hook=None, at='_frame'): s.cb = HOOK(hook or (lambda: None)); q = s.sym[at]; hasattr(L, 'm_tick') and L.m_tick(s.ad('tick')); s.w = L.m_watch(s.m, s.sym['_vbl_tail'] & 0xFFFF, q, s.cb)
-    def seen(s): return {n: s.w[i] for i, n in enumerate('tiles palettes sprites pc addr stack wild line perline over frames late copies long'.split())}
+    def seen(s): return {n: s.w[i] for i, n in enumerate('tiles palettes sprites pc addr stack wild line perline over frames late copies long torn'.split())}
     def busy(s):
         """share of a frame each step took: middle, 90 of 100, 99 of 100, worst; and the share that didn't fit"""
         L.m_hist.restype = C.POINTER(C.c_uint); h = np.array([L.m_hist()[i] for i in range(64)]); c = np.cumsum(h)/max(h.sum(), 1); q = lambda p: round(float(np.searchsorted(c, p)+1)/14, 2)

@@ -6,9 +6,11 @@ DIR = {(0, 1): 'd', (-1, 1): 'dl', (-1, 0): 'l', (-1, -1): 'ul', (0, -1): 'u', (
 REACH = [130, 52, 46, 70, 150, 110, 130, 46, 90, 130, 70, 44]       # how near each weapon wants to be
 
 
+AT = (2, 1, 2, 3, 3, 2, 2, 2, 3, 1, 3, 1)                      # where on the bar each weapon has its mark (rl_at in src/main.c)
 class Bot:
-    """style: 'good' bursts, dodges and flanks; 'hold' stands and holds fire while anything lives; 'run' holds fire and runs about"""
-    def __init__(s, g, seed=1, style='good', pad=0): s.g = g; s.seed = seed; s.r = random.Random(seed); s.style = style; s.t = 0; s.dir = (0, 0); s.hold = 0; s.busy = 0; s.keys = ''; s.pad = pad; s.stuck = 0; s.old = (0, 0); s.goal = None; s.quiet = s.sum = 0; s.reach = 140; s.w = 0
+    """style: 'good' bursts, dodges and flanks; 'hold' stands and holds fire while anything lives; 'run' holds fire and runs about.
+    'quick' is good without bursts: it fires until the gun runs hot and times the reload like a person does; 'runq' is run with timed reloads; 'mash' is run, hammering B in a jam"""
+    def __init__(s, g, seed=1, style='good', pad=0): s.g = g; s.seed = seed; s.r = random.Random(seed); s.style = style; s.t = 0; s.dir = (0, 0); s.hold = 0; s.busy = 0; s.keys = ''; s.pad = pad; s.stuck = 0; s.old = (0, 0); s.goal = None; s.quiet = s.sum = 0; s.reach = 140; s.w = 0; s.plan = 0; s.done = [0, 0, 0]
     ATT = (3, 4, 5, 6, 7)
     def me(s): return s.g.get('cur')
     def aliens(s): return [(i, s.g.get('ex', i), s.g.get('ey', i)) for i in range(16) if s.g.get('er', i)]
@@ -52,9 +54,20 @@ class Bot:
         if w in (1, 2, 7): return cool and near < s.reach+14
         return cool
     def think(s):
+        k = s.think_(); g = s.g; i = s.me(); j = g.get('pl', i, 'jam')
+        if s.style in ('hold', 'run') or not j: s.plan = 0; return k
+        k = k.replace('b', ''); rl = g.get('pl', i, 'rl')
+        if s.style == 'mash': return k+('b' if s.t & 4 else '')
+        if not s.plan: s.plan = round(s.r.gauss(8+AT[g.get('pl', i, 'wpn')]*16+7, 4)) if s.r.random() > .1 else 200; s.done[0] += 1
+        return k+('b' if s.plan <= rl < s.plan+3 else '')
+    def think_(s):
         g = s.g; s.t += 1; i = s.me(); x, y = g.get('pl', i, 'x') >> 8, g.get('pl', i, 'y') >> 8; A = s.aliens()
         s.reach = REACH[g.get('pl', i, 'wpn')]
         if s.style == 'hold' and A: s.keys = ''; return 'b'
+        if s.style in ('good', 'quick') and g.get('bo_on') and g.get('who') == 7 and g.get('b_st') == 3 and 3 <= g.get('b_i') <= 6:      # the Climber's shadow: run, and dodge out of it when it stops
+            bx, by = g.get('bx'), g.get('by'); f = lambda d: min(math.hypot(x+d[0]/math.hypot(*d)*40-bx, y+d[1]/math.hypot(*d)*40-by), 70)-(60 if s.solid(x+d[0]*12, y+d[1]*12) or s.solid(x+d[0]*24, y+d[1]*24) else 0)-.05*math.hypot(x+d[0]*40-128, y+d[1]*40-120)
+            if s.t % 8 == 1 or not s.keys: s.dir = max(DIR, key=f); s.keys = DIR[s.dir]
+            return s.keys+('a' if g.get('b_i') == 5 and s.t % 8 < 4 and math.hypot(x-bx, y-by) < 40 and not g.get('pl', i, 'dcd') else '')
         if s.t % 4 == 1 or not s.keys:
             best = None; go = s.aims(x, y); go = go and s.path(x, y, *go)
             S = [(g.get('sh', k, 'x') >> 8, g.get('sh', k, 'y') >> 8, g.get('sh', k, 'vx')/16, g.get('sh', k, 'vy')/16) for k in range(24) if g.get('sh', k, 'k')]
@@ -79,13 +92,14 @@ class Bot:
             s.dir = best[1]; s.keys = DIR.get(s.dir, '')
             s.near = min([math.hypot(ax-x, ay-y+6) for _, ax, ay in A]+[math.hypot(a-x, b-y+8)+6 for a, b, _, _ in S], default=99)
         k = s.keys
-        if s.style == 'good':
+        if s.style in ('good', 'quick'):
             if s.near < 20 and s.dir != (0, 0) and not g.get('pl', i, 'dcd') and s.busy == 0: s.busy = 6
             if s.busy: s.busy -= 1; return k+('a' if s.busy > 2 else '')
             heat = g.get('pl', i, 'heat')
             if s.hold > 0: s.hold -= 1
             elif s.hold < 0: s.hold += 1
             if s.hold == 0: s.hold = 34 if heat < 120 else -30
+            if s.style == 'quick': s.hold = 34
             if A and s.trigger(g, i, s.hold > 0): k += 'b'
             if s.quiet > 240 and s.t % 200 == 0 and g.get('pl', i ^ 1, 'hp'): k += 'e'          # this gun won't do it
             elif g.get('pl', i, 'hp') < 3 and g.get('pl', i ^ 1, 'hp') > g.get('pl', i, 'hp') and s.t % 40 == 0: k += 'e'

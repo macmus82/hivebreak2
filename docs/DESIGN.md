@@ -47,6 +47,12 @@ area hides one piece; only one of the ways through leads to it, and its sign is 
 ## Holding fire is a bad plan
 
 - Guns run hot. A gun held down overheats and locks for a second and a half. Let go in time and the next shots are fresh.
+- **The timed reload.** A gun that ran hot shows a bar over the marine's head: a marker runs along it for a second, and B on the
+  blue mark ends the reload at once. The white middle (8 steps of 60 a second) also makes three seconds of shots half as strong
+  again, blue-white so it shows. A miss, or hammering B, adds two thirds of a second. The mark sits early for the breacher,
+  thresher and edge, late for the arc rod, longbolt, singularity and stickies, in the middle for the rest. There is no button left
+  for a reload by choice, except while the gun is steered by hand: then B is free and starts one. A swap still cools the gun.
+  The swarm has no heat, so it has no reload.
 - Plated aliens turn the front to you. Their backs, sides and open mouths are where they die.
 - Tracked shots do normal damage. Hand-steered shots do half as much again and pierce.
 - Things in the room matter: fuel tanks, power lines, ice, water, presses, trains.
@@ -127,13 +133,23 @@ are safe to touch. All twelve weapons can beat all of them; short-armed ones do 
 fights up to 2 in 100 steps are not drawn (the game itself never slows down for one player; for two on a cable it runs at
 94 to 98 per cent of full speed). Nothing has been tried on a real console or over a real cable yet.
 
+**The giants, measured** (`test/area.py`, 16 tries each with the gear a player has by then, first try, bot): wins
+
+| | Harrower | Undertow | Chaser | Matron | Bloom | Smelter | Walker | Climber | Caller |
+|---|---|---|---|---|---|---|---|---|---|
+| Easy | 14 | 12 | 16 | 10 | 13 | 9 | 13 | 9 | 10 |
+| Hard | | 2 | | 5 | 8 | 3 | 8 | 6 | 6 |
+
 **Holding fire, measured** (`test/styles.sh`, five areas, rifle and breacher, up to the first defeat, 35 rooms):
 
-| How the bot plays | Easy: rooms cleared | Hard |
+| How the bot plays | Easy: rooms cleared (two runs) | Hard |
 |---|---|---|
-| Bursts, dodges, swaps marines | 33 | 17 |
-| Runs about with fire held | 11 | 3 |
-| Stands still with fire held | 1 | 0 |
+| Bursts, dodges, swaps marines | 31, 32 | 24 |
+| The same, but fires until it jams and times the reload | 33, 33 | 19 |
+| Runs about with fire held, times the reload | 14, 18 | 8 |
+| Runs about with fire held | 9, 11 | 6 |
+| Runs about, hammers B in a jam | 7, 8 | 4 |
+| Stands still with fire held | 1, 1 | 0 |
 
 ## How it works inside
 

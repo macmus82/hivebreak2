@@ -44,13 +44,13 @@ FN void undertow(void) {
       x = rnd(); if (mood > 2 && x < 120) { mood = 0; begin(B_C, u_dive); sfx(S_SPIT); }
       else if (x < 170) { mood++; soft(pu_open); begin(B_A, u_spit); sfx(S_ROAR); } else { mood++; bo_m = px > bx; begin(B_B, u_slap); sfx(S_WARN); } break;
     case B_A:
-      if ((i_ == 1 || i_ == 3) && !(tick & 7)) { x = ex[0]; y = ey[0]+8; r = ang_to(x, y, px, py-8)+(SX(t << 2) >> 3); shoot(1, x, y, r, 30); if (rage || (t & 1)) { shoot(1, x, y, r+9, 26); shoot(1, x, y, r-9, 26); } t++; if (t & 1) sfx(S_SPIT); }
+      if ((i_ == 1 || i_ == 3) && !(tick & 7)) { x = ex[0]; y = ey[0]+8; r = ang_to(x, y, px, py-8)+(SX(t << 2) >> 3); shoot(1, x, y, r, 30); if (rage) { shoot(1, x, y, r+9, 26); shoot(1, x, y, r-9, 26); } t++; if (t & 1) sfx(S_SPIT); }
       if (r == 2) u_rest(); break;
     case B_B: if (r == 1 && i_ == 2) wave(); if (rage && i_ == 3 && hold == 6) wave(); if (r == 2) u_rest(); break;
     case B_C:
       if (r == 1 && i_ == 3) { bo_x = UNDERTOW_X0+rndn(UNDERTOW_X1-UNDERTOW_X0+1); bo_y = UNDERTOW_Y0+(rnd() & 1); if (en_n < (rage ? 4 : 2)) alien_new(K_SNAPPER, px < 128 ? 224 : 32, 176); }
       if (r == 1 && i_ == 4) sfx(S_WARN);
-      if (r == 1 && i_ == 7) { soft(pu_open); quake(12); sfx(S_HUGE); burst(ex[1], ey[1]+16, rage ? 20 : 14, 24, rnd() & 3); }
+      if (r == 1 && i_ == 7) { soft(pu_open); quake(12); sfx(S_HUGE); burst(ex[1], ey[1]+16, rage ? 16 : 11, 22, rnd() & 3); }
       if (r == 2) u_rest(); break;
     case B_STUN: if (r == 2) { mood = 3; u_rest(); } break;
   }
@@ -105,7 +105,7 @@ static const u8 m_rise[] = { 0,40, MN(DIE)+2,10, MN(DIE)+1,8, MN(DIE),8, MN(IDLE
 static const u8 m_idle[] = { MN(IDLE),7, MN(IDLE)+1,7, MN(IDLE)+2,7, MN(IDLE)+3,7, 255 };
 static const u8 m_throw[] = { MN(THROW),10, MN(THROW)+1,14, MN(THROW)+2,4, MN(THROW)+3,10, MN(THROW),6, MN(THROW)+1,10, MN(THROW)+2,4, MN(THROW)+3,12, 255 };
 static const u8 m_birth[] = { MN(BIRTH),12, MN(BIRTH)+1,14, MN(BIRTH)+2,26, MN(BIRTH)+3,16, 255 };
-static const u8 m_slash[] = { MN(SLASH),20, MN(SLASH)+1,4, MN(SLASH)+2,18, 255 };
+static const u8 m_slash[] = { MN(SLASH),25, MN(SLASH)+1,4, MN(SLASH)+2,18, 255 };
 static const u8 m_vanish[] = { MN(THROW)+1,20, 0,60, MN(SLASH),18, MN(SLASH)+1,4, MN(SLASH)+2,22, 255 };
 static const u8 m_stun[] = { MN(STUN),10, MN(STUN)+1,10, MN(STUN)+2,10, MN(STUN),10, MN(STUN)+1,10, MN(STUN)+2,10, MN(STUN),10, MN(STUN)+1,10, MN(STUN)+2,10, MN(STUN),10, 255 };
 static const u8 m_die[] = { MN(STUN),20, MN(STUN)+1,20, MN(DIE),20, MN(DIE)+1,24, MN(DIE)+2,24, MN(DIE)+3,24, MN(DIE)+4,60, 255 };

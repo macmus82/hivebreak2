@@ -3,7 +3,7 @@ usage: area.py area seed easy|hard [style] [boss] [once] [w=A,B m=N] [out=png] [
 import sys, time
 from bot import *
 t0 = time.time(); area, seed, hard = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3] == 'hard'; opt = sys.argv[4:]; val = lambda n, d: next((o.split('=')[1] for o in opt if o.startswith(n+'=')), d)
-sty = next((o for o in opt if o in ('good', 'hold', 'run')), 'good'); N = int(val('max', 60000)); r = random.Random(seed*31+area)
+sty = next((o for o in opt if o in ('good', 'hold', 'run', 'quick', 'runq', 'mash')), 'good'); N = int(val('max', 60000)); r = random.Random(seed*31+area)
 NAMES = 'rifle breacher dragon arc longbolt ripsaw swarm frost singularity thresher stickies edge'.split(); ORDER = [1, 2, 5, 3, 10, 4, 9, 11, 6, 8]
 g = GB(dirty=seed); g.run(150+seed)
 have = [0, 7]+ORDER[:min(10, (area-1)*3//2)]; w = [r.choice(have), r.choice(have)]; w = [w[0], w[1] if w[1] != w[0] else 0]

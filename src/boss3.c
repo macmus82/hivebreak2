@@ -19,7 +19,7 @@ FN void anger2(void) { if (!rage && bo_hp < bo_max >> 1) { rage = 1; sfx(S_HUGE)
 #define SM(a) SMELTER_##a
 static const u8 s_rise[] = { SM(DIE)+4,40, SM(DIE)+3,12, SM(DIE)+2,12, SM(DIE)+1,10, SM(DIE),10, SM(STUN),12, SM(VENT)+3,40, SM(IDLE),6, 255 };
 static const u8 s_idle[] = { SM(IDLE),7, SM(IDLE)+1,7, SM(IDLE)+2,7, SM(IDLE)+3,7, 255 };
-static const u8 s_slam[] = { SM(SLAM),10, SM(SLAM)+1,24, SM(SLAM)+2,3, SM(SLAM)+3,34, SM(SLAM)+4,8, 255 };
+static const u8 s_slam[] = { SM(SLAM),10, SM(SLAM)+1,30, SM(SLAM)+2,3, SM(SLAM)+3,34, SM(SLAM)+4,8, 255 };
 static const u8 s_vent[] = { SM(VENT),12, SM(VENT)+1,12, SM(VENT)+2,18, SM(VENT)+3,18, SM(VENT)+2,18, SM(VENT)+3,18, SM(VENT)+2,30, SM(VENT)+1,8, 255 };
 static const u8 s_throw[] = { SM(THROW),22, SM(THROW)+1,16, SM(THROW),14, SM(THROW)+1,16, 255 };
 static const u8 s_stun[] = { SM(STUN),12, SM(STUN)+1,12, SM(STUN)+2,12, SM(STUN),12, SM(STUN)+1,12, SM(STUN)+2,12, SM(STUN),12, SM(STUN)+1,12, SM(VENT)+1,10, 255 };
@@ -50,7 +50,7 @@ FN void smelter(void) {
       if (r == 1 && i_ == 2) { soft(ps_open); sfx(S_FLAME); flash(3, 6); }
       if (i_ > 1 && i_ < 6 && !(tick & 3)) { x = ex[0]; y = ey[0]+4; shoot(1, x, y, ang_to(x, y, px, py)+(SX(t << 1) >> 2), 32); t++; if (!(t & 3)) sfx(S_FLAME); if (rage && !(t & 1)) shoot(1, x, y, rnd() & 63, 24); }
       if (r == 1 && i_ == 7) soft(ps_shut); if (r == 2) s_rest(); break;
-    case B_C: if (r == 1 && (i_ == 1 || i_ == 3)) { sfx(S_LOB); mark(px, py, 40, 2); mark(px+(rnd() & 63)-32, py+(rnd() & 31)-16, 50, 2); if (rage) mark(px+(rnd() & 63)-32, py+(rnd() & 63)-32, 58, 2); } if (r == 2) s_rest(); break;
+    case B_C: if (r == 1 && (i_ == 1 || i_ == 3)) { sfx(S_LOB); mark(px, py, 48, 2); mark(px+(rnd() & 63)-32, py+(rnd() & 31)-16, 58, 2); if (rage) mark(px+(rnd() & 63)-32, py+(rnd() & 63)-32, 66, 2); } if (r == 2) s_rest(); break;
     case B_STUN: if (r == 2) { mood = 0; s_rest(); } break;
   }
 }
@@ -99,9 +99,9 @@ FN void walker(void) {
 #define CL(a) CLIMBER_##a
 static const u8 l_rise[] = { 0,20, CL(SHADOW),30, CL(SHADOW)+1,16, CL(JUMP)+2,1, CL(LAND),18, CL(LAND)+1,10, CL(SPIT)+1,30, CL(IDLE),6, 255 };
 static const u8 l_idle[] = { CL(IDLE),6, CL(IDLE)+1,6, CL(IDLE)+2,6, 255 };
-static const u8 l_jump[] = { CL(JUMP),16, CL(JUMP)+1,2, CL(JUMP)+2,3, 0,16, CL(SHADOW),44, CL(SHADOW)+1,14, CL(JUMP)+2,1, CL(LAND),18, CL(LAND)+1,14, 255 };
+static const u8 l_jump[] = { CL(JUMP),16, CL(JUMP)+1,2, CL(JUMP)+2,3, 0,16, CL(SHADOW),44, CL(SHADOW)+1,20, CL(JUMP)+2,1, CL(LAND),24, CL(LAND)+1,14, 255 };
 static const u8 l_spit[] = { CL(SPIT),10, CL(SPIT)+1,16, CL(SPIT)+2,8, CL(SPIT)+1,14, CL(SPIT)+2,8, CL(SPIT)+1,14, CL(SPIT)+2,12, 255 };
-static const u8 l_stab[] = { CL(STAB),18, CL(STAB)+1,4, CL(STAB)+2,16, 255 };
+static const u8 l_stab[] = { CL(STAB),26, CL(STAB)+1,4, CL(STAB)+2,16, 255 };
 static const u8 l_stun[] = { CL(STUN),11, CL(STUN)+1,11, CL(STUN)+2,11, CL(STUN),11, CL(STUN)+1,11, CL(STUN)+2,11, CL(STUN),11, CL(STUN)+1,11, CL(STUN)+2,11, CL(LAND)+1,8, 255 };
 static const u8 l_die[] = { CL(STUN),24, CL(STUN)+1,20, CL(DIE),24, CL(DIE)+1,24, CL(DIE)+2,24, CL(DIE)+3,70, 255 };
 static const u8 pl_shut[6] = { 2,1,2,1,1,1 }, pl_open[6] = { 4,3,3,2,2,1 };
@@ -126,9 +126,9 @@ FN void climber(void) {
       if (i_ == 3 && r == 1) put_at(px, py-6);
       if (i_ == 4 && hold > 2 && !(tick & 7) && !fs) { u8 ox = bo_x, oy = bo_y; put_at(px, py-6); bo_x = bo_x > ox ? ox+1 : bo_x < ox ? ox-1 : ox; bo_y = bo_y > oy ? oy+1 : bo_y < oy ? oy-1 : oy; }      /* the shadow follows, a little slower than a run */
       if (r == 1 && i_ == 5) sfx(S_WARN);
-      if (r == 1 && i_ == 7) { quake(18); sfx(S_SLAM); burst(bx, by, rage ? 18 : 12, 24, rnd() & 3); near_hit(bx, by, 44, 2); }
+      if (r == 1 && i_ == 7) { quake(18); sfx(S_SLAM); burst(bx, by, rage ? 14 : 10, 22, rnd() & 3); near_hit(bx, by, 36, 2); }
       if (r == 2) { if (rage && !side) { side = 1; begin(B_A, l_jump); } else { side = 0; l_rest(); } } break;
-    case B_B: if (r == 1 && (i_ == 2 || i_ == 4 || i_ == 6)) { spray(ex[0], ey[0]+8, rage ? 7 : i_ == 4 ? 4 : 5, 7, 26+i_); sfx(S_SPIT); } if (r == 2) l_rest(); break;
+    case B_B: if (r == 1 && (i_ == 2 || i_ == 4 || i_ == 6)) { spray(ex[0], ey[0]+8, rage ? 6 : i_ == 4 ? 3 : 4, 8, 26+i_); sfx(S_SPIT); } if (r == 2) l_rest(); break;
     case B_C: if (r == 1 && i_ == 1) { sfx(S_EDGE); quake(5); near_hit(bx-28, by+26, 30, 2); near_hit(bx+28, by+26, 30, 2); near_hit(bx, by+22, 24, 2); if (rage) spray(bx, by+16, 5, 8, 36); } if (r == 2) l_rest(); break;
     case B_STUN: if (r == 2) l_rest(); break;
   }

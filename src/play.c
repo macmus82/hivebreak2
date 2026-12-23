@@ -108,9 +108,11 @@ FN void take(void) {
 }
 
 /* ---------------------------------------------------------------- the loop of one room */
+static u8 kept[4];                                           /* what was pressed and let go while everything stood still after a hit: it counts when things move again */
 FN void step(void) {
   if (slow_t) { slow_t--; if (tick & 1) { marines_step(); return; } }
-  if (stop_t) { stop_t--; return; }
+  if (stop_t) { stop_t--; kept[0] |= hit[0]; kept[1] |= hit[1]; kept[2] |= let[0]; kept[3] |= let[1]; return; }
+  hit[0] |= kept[0] & ~J_START; hit[1] |= kept[1] & ~J_START; let[0] |= kept[2]; let[1] |= kept[3]; memset(kept, 0, 4);
   marines_step(); bullets_step(); aliens_step(); shots_step(); boss_step(); room_step();
 }
 FN u8 leaving(void) {                                       /* which gate someone walks through, or 255 */
@@ -138,7 +140,7 @@ FN u8 room_run(void) {
     }
     if (++frac_ == 60) { frac_ = 0; secs++; }
     if ((hit[0] | (co ? hit[1] : 0)) & J_START) { if (ui_pause()) return E_QUIT; hud_new = 1; }
-    if (hint && !(tick & 127) && !(tick >> 7 & 1)) { say(Y_H1+4-hint, 180); hint--; }
+    if (hint && !(tick & 127) && !(tick >> 7 & 1)) { say(co && hint == 1 ? Y_CLOSE : Y_H1+4-hint, 180); hint--; }
     if (dbg_kind) { if (!spawn_n && en_n < dbg_n) { if (dbg_pal != 255) { u8 c[3]; c[0] = c[1] = c[2] = dbg_pal; colours(c); dbg_pal = 255; } spawn_q[spawn_n++] = dbg_kind; } continue; }
     switch (gst) {
       case G_IN: if (++gt == 26) { if (task == O_BOSS) { gst = G_FIGHT; } else { gates_set(1); sfx(S_GATE); task_start(); } } break;
@@ -159,7 +161,7 @@ FN void keep(void) {
   save_game();
 }
 FN void who_(void) { cur = co ? me ^ sides : cur; }
-FN void fit(void) { u8 i; marine *m = pl; for (i = 0; i != 2; i++, m++) { m->mk = marks[m->wpn]; m->act = co || i == cur ? A_RUN : A_OUT; m->in = co ? i ^ sides : 0; m->heat = m->jam = m->chg = m->trig = 0; m->fresh = 6; } mshown[0] = mshown[1] = 9999; }
+FN void fit(void) { u8 i; marine *m = pl; for (i = 0; i != 2; i++, m++) { m->mk = marks[m->wpn]; m->act = co || i == cur ? A_RUN : A_OUT; m->in = co ? i ^ sides : 0; m->heat = m->jam = m->chg = m->trig = m->hot = 0; m->fresh = 6; } mshown[0] = mshown[1] = 9999; }
 FN void back(void) {
   u8 i, d = deaths; marines_init(); area = sv.area; diff = sv.diff; depth = sv.depth; entry = sv.entry; prize = sv.prize; memcpy(order, sv.order, 6); memcpy(marks, sv.marks, 12); cores = sv.cores; owned = sv.owned; logs = sv.logs; secs = sv.secs; kills = sv.kills; cur = sv.cur; who_(); deaths = d > sv.deaths ? d : sv.deaths;
   for (i = 0; i != 2; i++) { pl[i].wpn = sv.wpn[i]; pl[i].hpmax = sv.hpmax[i]; pl[i].hp = sv.hp[i] < 3 ? 3 : sv.hp[i]; } fit();

@@ -79,7 +79,11 @@ typedef struct {
   u8 run, walk, step, gun, a_t, a_dir, steer, tgt, last, gap; /* legs; gun direction 0-63; the A button; targets */
   u8 wpn, mk, cool, heat, jam, rest, fresh, kick, chg, trig;
   u8 dcd, scd, ddir, streak;
+  u8 rl, hot;                                                /* the reload: steps since it began, +128 = fumbled; steps the shots stay strong */
 } marine;
+#define RL_JAM 90                                            /* steps a jam lasts when nobody does anything */
+#define RL_LAG 8                                             /* before the marker starts; it takes two steps for a pixel */
+extern const u8 rl_at[];                                     /* where on the bar each weapon has its mark: piece 1 to 3 */
 extern u8 combo, combo_t; extern u8 mlist[2][24]; extern u16 mshown[2];  /* pieces of the marines' pictures, and which picture */
 extern marine pl[2]; extern u8 cur;                          /* cur: the marine this screen follows */
 #define PXH(m) (((u8 *)&(m)->x)[1])
@@ -170,7 +174,7 @@ extern u8 mk_n, mk_x[6], mk_y[6], mk_t[6], bx; void mark(u8 x, u8 y, u8 tm, u8 k
 extern u8 fi_x, fi_r, fi_h, fi_or, fi_b; extern u16 fi_p;
 void fade_out(void) BANKED; void fade_in(void) BANKED;
 void draw(void) BANKED; void boom_reset(void) BANKED; void hud_init(void) BANKED; void hud_step(void) BANKED; void say(u8 n, u8 t) BANKED;            /* a line in the status bar for t frames: the words live in draw.c, in the bank that prints them */
-enum { Y_NONE, Y_AREA1, Y_AREA2, Y_AREA3, Y_AREA4, Y_AREA5, Y_AREA6, Y_AREA7, Y_AREA8, Y_AREA9, Y_BOSS1, Y_BOSS2, Y_BOSS3, Y_BOSS4, Y_BOSS5, Y_BOSS6, Y_BOSS7, Y_BOSS8, Y_BOSS9, Y_NESTS, Y_HOLD, Y_INSIDE, Y_ELITE, Y_CONTACT, Y_CLEAR, Y_PATCHED, Y_CORES, Y_STRONGER, Y_LOG, Y_PAUSED, Y_NEWGUN, Y_H1, Y_H2, Y_H3, Y_H4, Y_BLACKOUT, Y_WAITING, Y_HELP0, Y_HELP1 };
+enum { Y_NONE, Y_AREA1, Y_AREA2, Y_AREA3, Y_AREA4, Y_AREA5, Y_AREA6, Y_AREA7, Y_AREA8, Y_AREA9, Y_BOSS1, Y_BOSS2, Y_BOSS3, Y_BOSS4, Y_BOSS5, Y_BOSS6, Y_BOSS7, Y_BOSS8, Y_BOSS9, Y_NESTS, Y_HOLD, Y_INSIDE, Y_ELITE, Y_CONTACT, Y_CLEAR, Y_PATCHED, Y_CORES, Y_STRONGER, Y_LOG, Y_PAUSED, Y_NEWGUN, Y_H1, Y_H2, Y_H3, Y_H4, Y_BLACKOUT, Y_WAITING, Y_HELP0, Y_HELP1, Y_CLOSE, Y_RELOAD, Y_PERFECT };
 
 void quake(u8 n);
 void cam_snap(void) BANKED;

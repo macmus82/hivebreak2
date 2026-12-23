@@ -42,7 +42,7 @@ int m_waits(M *m) { return m->gb.pc >= m->lo && m->gb.pc <= m->hi; }
    writes, 3 the program counter of the last one, 4 its address, 5 deepest stack, 6 code run outside the cartridge,
    7 screen line at which the video work was done, at worst (144-153 is the blank), 8 most sprites on one line,
    9 lines with more than ten, 10 frames looked at, 11 frames the game took too long for, 12 tile blocks copied outside
-   the blank, 13 video work that took longer than one blank */
+   the blank, 13 video work that took longer than one blank, 14 bytes the copier wrote while the screen was being drawn (also in 0) */
 typedef void (*hook_t)(void);
 static unsigned w[16]; static unsigned hist[64]; static int at_snd = -1, at_hook = -1, at_vsync = -1; static hook_t hook; static unsigned v_last; static int busy; static unsigned dirt;
 /* every write to the cartridge's own memory, in order: address << 8 | value */
@@ -50,6 +50,7 @@ static uint32_t *sv_b; static int sv_n, sv_max; void m_saves(uint32_t *b, int ma
 /* the last 256 places the program was at before it first went astray: bank << 16 | address */
 static uint32_t tr[256]; static unsigned trn; uint32_t *m_trace(unsigned *n) { *n = trn; return tr; }
 static void *watched;
+void m_dma(GB_gameboy_t *gb, uint16_t a) { GB_display_sync(gb); if (gb->vram_write_blocked && GB_get_user_data(gb) == watched) { w[14]++; w[0]++; w[3] = gb->pc; w[4] = 0x8000+a; } }
 static bool wr(GB_gameboy_t *gb, uint16_t a, uint8_t v) {
   int k = -1;
   if (a >= 0xA000 && a < 0xC000 && gb->mbc_ram_enable && sv_b && sv_n < sv_max) sv_b[sv_n++] = (uint32_t)a << 8 | v;

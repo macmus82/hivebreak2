@@ -96,8 +96,16 @@ FN void mate_show(void) {
   if (x < 0) { x = 5; o = 1; } else if (x > 160) { x = 154; o = 1; } if (y < 4) { y = 16; o = 1; } else if (y > 140) { y = 124; o = 1; }
   if (o) spr(y, x, T_BALL, m->act == A_DOWN ? 3 : 4);
 }
+/* the reload: a bar over the head (under the feet at the top of the screen) with a mark on it and something that runs along */
+FN void reload_show(void) {
+  marine *m = pl+cur; u8 x, y, i, z = rl_at[m->wpn], p;
+  if (!m->jam || m->act >= A_DOWN) return;
+  x = PXH(m)-shx-8; y = PYH(m)-shy; y = y < 44 ? y+20 : y-20; if (m->rl & 128 && (tick & 4)) return;
+  p = m->rl & 127; p = p < RL_LAG ? 0 : (u8)(p-RL_LAG) >> 1; if (p < 32) spr(y-1, x+p-2, T_RMARK, 3);
+  for (i = 0; i != 4; i++, x += 8) if (i == z) spr(y, x, T_RZONE, 4); else spr(y, x, T_RBAR, 3);
+}
 void draw(void) BANKED {
-  camera(); on = 0; rot = (rot+5) & 15;
+  camera(); on = 0; rot = (rot+5) & 15; reload_show();
   marine_show(cur); if (co) { marine_show(cur^1); mate_show(); }
   if (!(tick & 1)) target_show();
   shot_t = tick & 4 ? T_ACID0 : T_ACID1; fire_t = tick & 8 ? T_FLAME0 : T_FLAME1; shots_draw();
@@ -120,7 +128,7 @@ void hud_init(void) BANKED {
   if (vq_left < 60) frame(); vq(ART(HUD), 0x8C81, 50); frame(); vq(ART(HUD)+50*16, 0x8FA1, 6); vq(ART(HUDAT), 0x9C01, 4); frame();
   hud_go = 1; frame(); wy = 128; msg_t = 0; last_h = last_c = 255; hud_new = 1; face_now = 255;
 }
-static const char words[][12] = { "", "CRASH SITE", "DOCKS", "NIGHT LINE", "QUARANTINE", "GLASSHOUSE", "FOUNDRY", "HALDEN HQ", "THE CABLE", "THE CRADLE", "HARROWER", "UNDERTOW", "CHASER", "MATRON", "BLOOM", "SMELTER", "HALE", "CLIMBER", "CALLER", "KILL NESTS", "HOLD OUT", "STAY INSIDE", "BIG WAVE", "CONTACT", "ALL CLEAR", "PATCHED UP", "HIVE CORES", "STRONGER", "EVIDENCE", "PAUSED", "NEW WEAPON", "HOLD B FIRE", "HOLD A AIM", "TAP A DODGE", "SELECT SWAP", "BLACKOUT", "LINK LOST", "HELP COLE", "HELP MARA" };
+static const char words[][12] = { "", "CRASH SITE", "DOCKS", "NIGHT LINE", "QUARANTINE", "GLASSHOUSE", "FOUNDRY", "HALDEN HQ", "THE CABLE", "THE CRADLE", "HARROWER", "UNDERTOW", "CHASER", "MATRON", "BLOOM", "SMELTER", "HALE", "CLIMBER", "CALLER", "KILL NESTS", "HOLD OUT", "STAY INSIDE", "BIG WAVE", "CONTACT", "ALL CLEAR", "PATCHED UP", "HIVE CORES", "STRONGER", "EVIDENCE", "PAUSED", "NEW WEAPON", "HOLD B FIRE", "HOLD A AIM", "TAP A DODGE", "SELECT SWAP", "BLACKOUT", "LINK LOST", "HELP COLE", "HELP MARA", "STAY CLOSE", "B ON BLUE", "PERFECT!" };
 void say(u8 n, u8 t) BANKED { u8 i; const char *s = words[n]; for (i = 0; i != 12; i++) msg[i] = *s ? glyph(*s++) : HT; msg_t = t; hud_new = 1; }
 FN void num(u8 *p, u8 n) { u8 t = 0; while (n > 9) { n -= 10; t++; } if (t) *p++ = glyph('0')+t; *p = glyph('0')+n; }
 /* worked out over two tick, the top row and then the bottom row */

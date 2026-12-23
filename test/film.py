@@ -1,5 +1,5 @@
 """Films real play, picture and sound: film.py <out.mp4> <clip>...
-clip = area:seed:skip:seconds[:weapon,weapon[:boss]]  or  title:seconds  or  story:picture:seconds   (skip: seconds of play before the camera runs)"""
+clip = area:seed:skip:seconds[:weapon,weapon[:boss][:quick]]  or  title:seconds  or  story:picture:seconds   (skip: seconds of play before the camera runs)"""
 import subprocess, sys, tempfile, wave
 from bot import *
 R = 48000; FPS = 8388608/2/70224
@@ -17,10 +17,10 @@ def film(c, path):
         if len(q) > 4:
             for i, w in enumerate(q[4].split(',')): g.set('pl', int(w), i, 'wpn'); g.set('pl', 1, i, 'mk')
             g.set('hud_new', 1)
-        b = Bot(g, seed)
+        b = Bot(g, seed, 'quick' if 'quick' in q else 'good')
         for _ in range(int(float(q[2])*60)): care(g); b.play(1)
     n = int(sec*FPS); buf = np.zeros((int(R*(sec+2)), 2), np.int16)
-    p = subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '160x144', '-r', f'{FPS}', '-i', '-', '-vf', 'scale=960:864:flags=neighbor', '-c:v', 'libx264', '-crf', '20', '-preset', 'slow', '-pix_fmt', 'yuv420p', path+'.v.mp4'], stdin=subprocess.PIPE)
+    p = subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '160x144', '-r', f'{FPS}', '-i', '-', '-vf', 'scale=960:864:flags=neighbor', '-c:v', 'libx264', '-crf', '24', '-preset', 'slow', '-pix_fmt', 'yuv420p', path+'.v.mp4'], stdin=subprocess.PIPE)
     L.m_aud(g.m, buf.ctypes.data, len(buf))
     for _ in range(n):
         if b: care(g); g.run(1, b.think() if g.get('wy') == 128 else '')

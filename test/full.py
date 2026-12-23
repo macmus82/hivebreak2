@@ -15,6 +15,9 @@ g = GB(dirty=seed); g.watch(at='_frame'); g.run(150+seed*7); g.tap('s'); g.run(3
 g.tap('a'); g.run(16)
 if hard: g.tap('r'); g.run(10)
 ims = [g.shot()]; D = (0, 0, 0); g.tap('a'); g.run(40); ims.append(g.shot()); b = B(g, seed); T = 0; area = 0; f0 = 0; seen = []; last = 0; deaths = 0; song = 0; stuck = 0; end = 0; row = []
+def state():
+    print({n: g.get(n) for n in ('gst', 'task', 'cur', 'kills', 'en_n', 'camx', 'camy', 'room_n', 'spawn_n', 'prog', 'hold', 'on') if '_'+n in g.sym}); F = lambda n, t, k: [print(n, i, {q: g.get(n, i, q) for q in fields(t)[0]}) for i in range(k) if n != 'en' or g.get(n, i, 'kind')]
+    F('pl', 'marine', 2); F('en', 'alien', 16)
 while T < MAX:
     s = g.get('song_now')
     if g.get('wy') == 128:
@@ -23,7 +26,7 @@ while T < MAX:
             if area: row.append(f'{area}: {(T-f0)/3600:.1f} min, {g.get("deaths")-deaths} defeats')
             area = g.get('area'); f0 = T; deaths = g.get('deaths'); print(row[-1:] or 'started', 'weapons', bin(W('owned')).count('1'), 'cores', W('cores'), 'logs', bin(W('logs')).count('1'), round(time.time()-t0), 's', flush=True); ims.append(g.shot())
         if T % 1200 == 0: k = (g.get('depth'), g.get('deaths'), g.get('kills'), g.get('kills', 1)); stuck = stuck+1 if k == last else 0; last = k
-        if stuck == 8: ims.append(g.shot()); print('STUCK in area', area, 'room', g.get('depth')); break
+        if stuck == 8: ims.append(g.shot()); print('STUCK in area', area, 'room', g.get('depth')); state(); break
         continue
     if s == 15 and song != 15:                                   # the armoury: spend the cores, take other guns now and then
         g.run(50)

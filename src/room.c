@@ -60,7 +60,7 @@ void room_load(u8 n) BANKED {
   for (pr_n = 0, k = 0x6600; pr_n != 24; pr_n++, k += 40) { c = peek_far(room_bank, k); if (c == 255) break; pr_c[pr_n] = c; pr_h[pr_n] = cm[c] & C_TANK ? 5 : 14; }
   for (i = 0; i != 24; i++) sp_o[i] = 0xFFFF;
   sp_i = brk_n = sq_n = 0; dark = 0; cut_t = 420; memset(sign, 0, NG); gate_open = it_n = 0; sp_r = 0; got = 0; wreck = 0; light_now = 255; light_st = light_t = 0; memset((u8 *)0xDA00, 255, 512); fl_page = 0xDA; fl_go = 0; room_shut = 0;
-  for (i = 0; i != 4; i++) gate_put(i, !(gate & (1 << i))), frame();
+  for (i = 0; i != 4; i++) { gate_put(i, !(gate & (1 << i))); cm[dc_[i][0]] |= C_WALK; cm[dc_[i][1]] |= C_WALK; frame(); }      /* the way in only looks open: it must not shut on someone who turned back */
   memset(sh, 0, sizeof(shot)*NS); boom_reset(); aliens_clear(); fx_clear(); memset(it, 0, sizeof(item)*NP);
   an_n = peek_far(room_bank, 0x6C03); an_t = peek_far(room_bank, 0x6C04); an_c = an_p = 0; if (an_n) { frame(); liquid(); }
   room_light(0); bolt = light_c = 0;
