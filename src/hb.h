@@ -121,6 +121,8 @@ extern u8 sp_x, sp_y, sp_r;                                  /* the ring to stan
 extern u8 prog;                                              /* how far the task is, 0-44; 255 = no bar */
 extern u16 cores, owned, logs; extern u8 marks[12], diff, depth, got;      /* what the marines have gathered; got: a prize was just picked up */
 
+extern u8 wx_dx, wx_dy, wx_t, wx_a, wx_n; void weather_draw(void);
+extern u8 it_n, gate_open;                                    /* things lying about; signs are up */
 extern u8 big_n, bu_sp; void fx_draw(void); void fx_clear(void);
 void marines_init(void) BANKED; void marines_step(void) BANKED; void bullets_step(void) BANKED;
 void marine_hurt(u8 i, u8 dmg, u8 from) BANKED;

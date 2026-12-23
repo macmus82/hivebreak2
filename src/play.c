@@ -3,7 +3,7 @@
 #include "snd.h"
 /* One room after another: what comes in, what has to be done, where the ways out lead and what they pay. */
 extern u8 spawn_q[16], spawn_n;
-u16 cores, owned, logs; u8 marks[12], diff, depth, prog; u16 secs; u8 deaths, frac_;
+u16 cores, owned, logs; u8 marks[12], diff, depth, prog; u16 secs, skipped; u8 deaths, frac_;
 u8 task, gst;
 static u8 order[6], entry, waves, budget, gt, mid_x, mid_y, prize, nk, tl, best;
 #define ROOMS_N 5
@@ -88,7 +88,7 @@ FN void ways(void) {
   else for (g = 0; g != 4; g++) if (g != entry && n != 3) {
     a = n == 0 && depth && !((logs >> (area-1)) & 1) && depth > 1 ? I_LOG : pick_prize(n ? sign[g-1] ? sign[g-1] : b : 0, b); if (!n) b = a; n++; gate |= 1 << g; sign[g] = a;
   }
-  gates_set(0);
+  gate_open = 1; gates_set(0);
 }
 /* the prize of this room */
 static const u8 w_order[12] = { W_BREACH, W_DRAGON, W_SAW, W_ARC, W_STICK, W_LONG, W_THRESH, W_EDGE, W_SWARM, W_SING, W_FROST, W_RIFLE };
@@ -123,9 +123,13 @@ FN void put_in(void) {                                      /* the marines come 
 FN void pause(void) { say(Y_PAUSED, 255); hud_step(); hud_step(); do { frame(); } while (!((hit[0] | (co ? hit[1] : 0)) & J_START)); say(Y_NONE, 1); }
 enum { E_DEAD = 8 };
 FN u8 room_run(void) {
-  u8 g, dead = 0; gt = 0; gst = G_IN; prog = 255; spawn_n = 0;
+  u8 g, e, dc = 40, dead = 0, held = 0; gt = 0; gst = G_IN; prog = 255; spawn_n = 0;
   while (1) {
-    if (bo_on) film_step(); step(); if (spent() < 110) hud_step(); draw(); frame();
+    if (bo_on) film_step(); step(); g = spent();
+    /* a crowded step: when the drawing won't fit any more, the last picture stays for one frame and the game keeps its speed */
+    if (!held && g+dc > 144) { held = 1; skipped++; on = 40; if (g < 130) hud_step(); }
+    else { held = 0; draw(); e = spent(); if (e == 255) { if (dc < 80) dc += 3; } else { e -= g; if (e > dc) dc = e; else if (dc) dc--; if (g+e < 118) hud_step(); } }
+    frame();
     if (++frac_ == 60) { frac_ = 0; secs++; }
     if ((hit[0] | (co ? hit[1] : 0)) & J_START) pause();
     if (dbg_kind) { if (!spawn_n && en_n < dbg_n) { if (dbg_pal != 255) { u8 c[3]; c[0] = c[1] = c[2] = dbg_pal; colours(c); dbg_pal = 255; } spawn_q[spawn_n++] = dbg_kind; } continue; }

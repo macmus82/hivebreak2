@@ -7,7 +7,9 @@ def names(g): return sorted((((v >> 16)*0x4000+(v & 0x3FFF)) if v & 0x4000 else 
 if __name__ == '__main__':
     from bot import Bot
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 400; over = float(sys.argv[2]) if len(sys.argv) > 2 else 0
-    g = GB(); g.run(110); b = Bot(g, 2); b.play(100); g.set('pl', int(os.environ.get('W', 0)), 0, 'wpn'); b.play(300); a = np.zeros(0x400000, np.uint32); st = 0; f = 12
+    g = GB(); b = Bot(g, 2); A = int(os.environ.get('AREA', 0))
+    for _ in range(110): g.run(1); A and g.set('dbg_area', A)
+    b.play(int(os.environ.get('SKIP', 100))); g.set('pl', int(os.environ.get('W', 0)), 0, 'wpn'); b.play(300); a = np.zeros(0x400000, np.uint32); st = 0; f = 12
     for _ in range(n//f): g.hold(b.think()); st += L.m_prof(g.m, a.ctypes.data, f, int(over*140448), g.sym['_frame'])
     s = names(g); at = [x[0] for x in s]; T = {}
     for i in np.nonzero(a)[0]: k = s[bisect.bisect_right(at, i)-1][1]; T[k] = T.get(k, 0)+int(a[i])

@@ -1327,3 +1327,64 @@ void fx_draw(void) __naked NONBANKED {
     ret
   __endasm;
 }
+
+/* rain, ash, sparks: seven points that drift and come back in on the other side */
+u8 wx_dx, wx_dy, wx_t, wx_a, wx_n; static u8 wpt[14] = { 10,20, 48,130, 90,60, 134,100, 160,30, 70,150, 120,8 };
+void weather_draw(void) __naked NONBANKED {
+  __asm
+    ld a, (_on)
+    add a, a
+    add a, a
+    ld e, a
+    ld d, #0xC0
+    ld a, (_wx_n)
+    ld b, a
+    ld hl, #_wpt
+1$:
+    ld a, (_wx_dx)
+    add a, (hl)
+    ld (hl+), a
+    ld c, a
+    ld a, (_wx_dy)
+    add a, (hl)
+    cp a, #168
+    jr c, 3$
+    cp a, #212
+    jr c, 2$
+    sub a, #88             ; above the top: in at the bottom
+    jr 4$
+2$:
+    sub a, #168
+4$:
+    dec hl
+    push af
+    ld a, c
+    add a, #61             ; somewhere else, so it never looks like a pattern
+    ld c, a
+    ld (hl+), a
+    pop af
+3$:
+    ld (hl+), a
+    ld (de), a
+    ld a, c
+    cp a, #168
+    jr nc, 5$
+    inc e
+    ld (de), a
+    inc e
+    ld a, (_wx_t)
+    ld (de), a
+    inc e
+    ld a, (_wx_a)
+    ld (de), a
+    inc e
+5$:
+    dec b
+    jr nz, 1$
+    ld a, e
+    srl a
+    srl a
+    ld (_on), a
+    ret
+  __endasm;
+}

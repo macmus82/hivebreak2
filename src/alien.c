@@ -111,8 +111,8 @@ void shoot(u8 k, u8 sx, u8 sy, u8 ang, u8 v) BANKED { u8 i; shot *s = sh; for (i
 FN void fan(u8 n, u8 step, u8 v) { u8 a = pa-((n-1)*step >> 1); while (n) { shoot(1, x, y-6, a, v); a += step; n--; } }
 
 /* ways of moving that many share */
-FN void walk(u8 s) { u8 a = way(); head(a, s); face(a); }
-FN void circle(u8 near, u8 far, u8 s) { u8 a = pa; if (!e->c) { walk(s); return; } if (pd < near) a += 32; else if (pd < far) a += e->b & 1 ? 16 : -16; head(a, s); face(pa); if (hitwall) e->b++; }
+FN void stroll(u8 s) { u8 a = way(); head(a, s); face(a); }
+FN void circle(u8 near, u8 far, u8 s) { u8 a = pa; if (!e->c) { stroll(s); return; } if (pd < near) a += 32; else if (pd < far) a += e->b & 1 ? 16 : -16; head(a, s); face(pa); if (hitwall) e->b++; }
 FN void turn1(void) { u8 a = (((pa+4) >> 3)-e->dir) & 7; if (a) e->dir = (a < 4 ? e->dir+1 : e->dir-1) & 7; }
 FN void halt(void) { e->vx = e->vy = 0; }
 FN void show(void) { e->flags &= ~F_HID; er[ei] = e->r; ex[ei] = x; ey[ei] = y-(e->r >> 1); e->shown = 255; }
@@ -171,7 +171,7 @@ FN void ai(void) {
       else if (e->st == 2) { if (!e->t) { e->b++; NEXT(0, 44+(rnd() & 31)); } }
       break;
     case K_LEAPER:                                        /* over walls and pits, and nothing touches it in the air */
-      if (e->st == 0) { walk(s); if (!e->t && pd < 136) { NEXT(1, 24); face(pa); } }
+      if (e->st == 0) { stroll(s); if (!e->t && pd < 136) { NEXT(1, 24); face(pa); } }
       else if (e->st == 1) { face(pa); if (!e->t) { NEXT(2, 32); er[ei] = 0; e->flags |= F_FLY; e->vx = ((i16)px-x)/2; e->b = (u8)(i8)(((i16)py-y)/2); e->a = 0; sfx(S_POUNCE); fx_new(X_SMOKE, x, y, 10, 0); } }
       if (e->st == 2) {
         if (e->t) { e->vy = (i8)e->b-28+(e->a << 3); e->a++; }
@@ -203,7 +203,7 @@ FN void ai(void) {
       else if (e->st == 1) { e->flash = 1; if (!e->t) hurt_me(255, H_ALL); }
       break;
     case K_SLAG:                                          /* everything it walks on burns for a while */
-      walk(s); if (!e->t) { shoot(2, x, y-7, 0, 0); e->t = 24; } break;
+      stroll(s); if (!e->t) { shoot(2, x, y-7, 0, 0); e->t = 24; } break;
     case K_BORER:                                         /* digs to you, shakes the ground, comes up */
       if (e->st == 0) { hide(); e->flags |= F_FLY; head(pa, s); if (tick & 4) fx_new(X_SMOKE, x, y, 12, 0); if ((pd < 12 || !e->t) && free_c((y & 0xF0) | (x >> 4))) { NEXT(1, 28); e->flags &= ~F_FLY; sfx(S_STOMP); } }
       else if (e->st == 1) { quake(1); fx_new(X_BIT, x+(vrnd() & 7)-4, y-2, 6, 0); if (!e->t) { show(); face(pa); halt(); NEXT(2, 14); ringof(hard ? 8 : 6, pa, 22); splat(x, y); sfx(S_BIGGORE); quake(4); } }
@@ -216,7 +216,7 @@ FN void ai(void) {
       else if (e->st == 2 && !e->t) { if (e->a) { e->a--; face(pa); shoot(1, x+(SX(pa) >> 3), y-9+(SY(pa) >> 4), pa+(rnd() & 3)-1, 42); sfx(S_RIFLE); e->t = 9; } else { e->b += rnd(); NEXT(0, 60+(rnd() & 63)); } }
       break;
     case K_SHIELDER:                                      /* the shield comes down when it shoots */
-      if (e->st == 0) { if (!(((tick >> 2)+ei) & 3)) turn1(); if (e->c) head(e->dir << 3, s); else walk(s); if (!e->t && e->c && pd < 116 && !((((pa+4) >> 3)-e->dir) & 7)) { NEXT(1, 26); e->flags &= ~F_PLATE; } }
+      if (e->st == 0) { if (!(((tick >> 2)+ei) & 3)) turn1(); if (e->c) head(e->dir << 3, s); else stroll(s); if (!e->t && e->c && pd < 116 && !((((pa+4) >> 3)-e->dir) & 7)) { NEXT(1, 26); e->flags &= ~F_PLATE; } }
       else if (e->st == 1) { if (!e->t) { NEXT(2, 4); e->a = 3; halt(); } }
       else if (e->st == 2 && !e->t) { if (e->a) { e->a--; fan(3, 5, 30); sfx(S_BREACH); e->t = 20; } else { e->flags |= F_PLATE; NEXT(0, 90); } }
       break;
@@ -304,7 +304,7 @@ FN void look(void) {
 void apart(u8 i, u8 j) { alien *a = en+i; i8 sx, sy; if (a->flags & F_HEAVY) return; sx = a->vx; sy = a->vy; j = ang_to(ex[j], ey[j], ex[i], ey[i]); a->vx = SX(j); a->vy = SY(j); alien_go(a); a->vx = sx; a->vy = sy; }
 void bite(u8 i, u8 m) { marine_hurt(m, en[i].kind == K_GIANT ? 2 : kd[en[i].kind-1].dmg, ang_to(ex[i], ey[i], PXH(pl+m), PYH(pl+m)-3)); }
 /* a burst whose turn has come: 0 a charge, 1 spores */
-FN void burst(void) {
+FN void burst_next(void) {
   u8 i, r, bx = bqx[0], by = bqy[0], k = bqk[0]; bqn--; for (i = 0; i != bqn; i++) { bqx[i] = bqx[i+1]; bqy[i] = bqy[i+1]; bqk[i] = bqk[i+1]; }
   if (!k) { blast(bx, by, 30, 40, 0); r = 30; }
   else { x = bx; y = by+6; ringof(8, rnd(), 16); fx_new(X_RING, bx, by, 14, 0); sfx(S_BIGGORE); r = 24; for (i = 0; i != NE; i++) if (er[i] && dist8(bx, by, ex[i], ey[i]) < 40) alien_hit(i, 18, ang_to(bx, by, ex[i], ey[i]), H_ALL | H_PUSH); }
@@ -313,7 +313,7 @@ FN void burst(void) {
 void aliens_clear(void) BANKED { u8 i; for (i = 0; i != NE; i++) if (en[i].kind) { if (en[i].kind != K_GIANT) cell_free(en[i].cell, z_n[en[i].sz]); en[i].kind = 0; er[i] = et[i] = 0; } en_n = bqn = 0; }
 void aliens_step(void) BANKED {
   u8 i; alien *p; marine *q = pl;
-  if (bqn) { if (bqt) bqt--; else { bqt = 4; burst(); } }
+  if (bqn) { if (bqt) bqt--; else { bqt = 4; burst_next(); } }
   aliens_move();
   for (ei = tick & 3, p = en+ei; ei < NE; ei += 4, p += 4) if (p->kind && p->kind != K_GIANT) { copy32(p, &E); x = E.x >> 8; y = E.y >> 8; think(); if (E.kind) { look(); copy32(&E, p); } }
   for (i = 4; i != 8; i += 2, q++) { box[i] = PXH(q); box[i+1] = q->act < A_DOWN && !q->inv ? PYH(q)-3 : 0; }

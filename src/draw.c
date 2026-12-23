@@ -61,12 +61,10 @@ FN void signs_show(void) {
 /* a ring on the floor to stand in */
 FN void ring_show(void) { u8 i, a = (tick >> 1)+(tick & 1 ? 4 : 0), x, y; for (i = 0; i != 8; i++, a += 8) { x = sp_x+mul6(SX(a), sp_r)-shx+4; y = sp_y+mul6(SY(a), sp_r-(sp_r >> 2))-shy+8; if ((u8)(x+8) < 180 && y < 160) spr(y, x, T_DOTS, prog & 1 ? 3 : 4); } }
 /* rain, ash, sparks: they come last, so they give way when there is no room */
-#define NW 7
-static u8 wx[NW], wy_[NW], wcx, wcy;
 static const struct { u8 t, a; i8 vx, vy; } wk[8] = { { 0,0,0,0 }, { T_FLAKE,0,-1,1 }, { T_RAIN,4,-2,5 }, { T_FLAKE,0,0,7 }, { T_FLAKE,7,1,-1 }, { T_FLAKE,3,0,-1 }, { T_FLAKE,4,0,3 }, { T_FLAKE,4,1,0 } };
 FN void weather_show(void) {
-  u8 i, x, y, n = on < 26 ? NW : on < 32 ? 3 : 0; if (!weather) return;
-  for (i = 0; i != n; i++) { x = wx[i]+wk[weather].vx-(u8)(camx-wcx); y = wy_[i]+wk[weather].vy-(u8)(camy-wcy); if (weather < 3 || (i^tick) & 1) { if (weather != 2) x += (vrnd() & 3) == 3; } if (y > 168) { y = wk[weather].vy > 0 ? y > 200 ? 160 : 0 : 160; x = vrnd(); } wx[i] = x; wy_[i] = y; if (x < 168) spr(y, x, wk[weather].t, wk[weather].a); }
+  static u8 wcx, wcy;
+  if (weather && on < 32) { wx_dx = wk[weather].vx-(u8)(camx-wcx); wx_dy = wk[weather].vy-(u8)(camy-wcy); wx_t = wk[weather].t; wx_a = wk[weather].a; wx_n = on < 26 ? 7 : 3; weather_draw(); }
   wcx = camx; wcy = camy;
 }
 /* four corners round the alien the gun has found */
@@ -94,8 +92,8 @@ void draw(void) BANKED {
   marine_show(cur); if (co) marine_show(cur^1);
   if (!(tick & 1)) target_show();
   shot_t = tick & 4 ? T_ACID0 : T_ACID1; fire_t = tick & 8 ? T_FLAME0 : T_FLAME1; shots_draw();
-  aliens_draw(); bullets_show(); bullets_draw(); items_show(); signs_show(); if (sp_r) ring_show(); helpers_show(); fx_draw(); if (big_n) fx_show();
-  if (tick & 1) target_show(); weather_show();
+  aliens_draw(); bullets_show(); bullets_draw(); if (it_n) items_show(); if (gate_open) signs_show(); if (sp_r) ring_show(); helpers_show(); fx_draw(); if (big_n) fx_show();
+  if (tick & 1) target_show(); if (spent() < 120) weather_show();
 }
 
 /* ---------------------------------------------------------------- the status bar */
